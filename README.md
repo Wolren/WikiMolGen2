@@ -11,8 +11,6 @@ Molecule figures for Wikipedia, rendered in the browser.
 
 </div>
 
-![WikiMolGen 2 showing aspirin, the export toolbar and the Commons markup below](docs/screenshot.png)
-
 ![The WikiMolGen 2 page, doxorubicin turning, a zoom into the 4CR2 proteasome cartoon, then the appearance settings](docs/promo.gif)
 
 [Watch the promo as MP4](docs/promo.mp4)
@@ -20,6 +18,21 @@ Molecule figures for Wikipedia, rendered in the browser.
 Type a compound name, a PubChem CID or a SMILES, or a PDB ID. The structure comes straight from PubChem or RCSB and is drawn by [patinae](https://github.com/zmactep/pymol-rs) in WebAssembly, or by RDKit as a skeletal SVG. The page also writes the `{{Infobox drug}}`, `{{Chembox}}` and Wikimedia Commons markup around the figure.
 
 It is a static site: no server, no upload, no install.
+
+## See it
+
+| | |
+| --- | --- |
+| ![The stacked output panel](docs/output-panel.png) | ![The colour panel](docs/colour-panel.png) |
+| The markup panel, each box with its own copy action | Colour by element, with per-element overrides |
+| ![The appearance panel](docs/appearance-panel.png) | ![The stage in full screen](docs/fullscreen.png) |
+| The shape, light and surface controls | Full screen gives the figure the whole display |
+| ![The theme picker](docs/theme-picker.png) | ![The custom theme editor](docs/theme-editor.png) |
+| Six fixed palettes, saved custom themes and the sharing tools | A custom theme previews live while its five colours are edited |
+
+An exported figure, cropped and padded by the app itself:
+
+![Exported ball-and-stick figure of aspirin](docs/example-ball-and-stick.png)
 
 ## What it does
 
@@ -37,21 +50,6 @@ It is a static site: no server, no upload, no install.
 | Identifiers | The compound's PubChem CID, CAS, InChI, InChIKey, SMILES, formula, Wikidata, ChemSpider, ChEBI, ChEMBL, DrugBank, KEGG, UNII and substance identifiers in one table, each linked to its public page |
 | Links | A lookup writes `?q=` to the address, and a `?theme=` link carries a theme. The theme and the open sections survive a reload |
 | Offline | A service worker caches the shell, the app bundle and the 3D viewer after the first visit. A manifest names the site and sets its theme colour; the 2D engine is cached on first use |
-
-## See it
-
-| | |
-| --- | --- |
-| ![The stacked output panel](docs/output-panel.png) | ![The colour panel](docs/colour-panel.png) |
-| The markup panel, each box with its own copy action | Colour by element, with per-element overrides |
-| ![The appearance panel](docs/appearance-panel.png) | ![The stage in full screen](docs/fullscreen.png) |
-| The shape, light and surface controls | Full screen gives the figure the whole display |
-| ![The theme picker](docs/theme-picker.png) | ![The custom theme editor](docs/theme-editor.png) |
-| Six fixed palettes, saved custom themes and the sharing tools | A custom theme previews live while its five colours are edited |
-
-An exported figure, cropped and padded by the app itself:
-
-![Exported ball-and-stick figure of aspirin](docs/example-ball-and-stick.png)
 
 ## Build
 
