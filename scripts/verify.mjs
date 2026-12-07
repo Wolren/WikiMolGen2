@@ -1036,6 +1036,57 @@ if (isProtein) {
   if (acsState.lines !== true) failures.push("the ACS 1996 drawing does not use 0.6 px lines");
   console.log(`2d acs: ${JSON.stringify(acsState)}`);
 
+  // The export scale multiplies the SVG's intrinsic size and keeps the viewBox.
+  const scaleState = JSON.parse(
+    await evaluate(
+      session,
+      `(() => {
+         const svg = document.querySelector('#depiction svg');
+         return JSON.stringify({
+           selected: document.getElementById('depiction-scale').value,
+           width: svg?.getAttribute('width') ?? '',
+           height: svg?.getAttribute('height') ?? '',
+           viewBox: svg?.getAttribute('viewBox') ?? '',
+         });
+       })()`,
+    ),
+  );
+  if (scaleState.selected !== "2") failures.push(`the 2D scale starts on ${scaleState.selected}`);
+  if (!String(scaleState.width).startsWith("1800")) {
+    failures.push(`the 2D export width is ${scaleState.width} at 2x`);
+  }
+  const scaledWidth = await (async () => {
+    await evaluate(
+      session,
+      `(() => {
+         const select = document.getElementById('depiction-scale');
+         select.value = '8';
+         select.dispatchEvent(new Event('change', { bubbles: true }));
+         return true;
+       })()`,
+    );
+    const width = await poll(async () => {
+      const current = await evaluate(
+        session,
+        "document.querySelector('#depiction svg')?.getAttribute('width') ?? ''",
+      );
+      return String(current).startsWith("7200") ? current : null;
+    }, 30_000);
+    // Back to the default for the checks that follow.
+    await evaluate(
+      session,
+      `(() => {
+         const select = document.getElementById('depiction-scale');
+         select.value = '2';
+         select.dispatchEvent(new Event('change', { bubbles: true }));
+         return true;
+       })()`,
+    );
+    return width;
+  })();
+  if (scaledWidth === null) failures.push("the 8x export scale does not resize the SVG");
+  console.log(`2d scale: ${JSON.stringify(scaleState)}`);
+
   // Wheel zoom and a double-click reset write the viewBox.
   const zoomState = JSON.parse(
     await evaluate(

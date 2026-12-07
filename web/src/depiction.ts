@@ -14,6 +14,7 @@ import {
   MAX_LABEL_SIZE,
   MAX_LEGEND,
   clampValue,
+  depictionScale,
   normaliseDepictionSettings,
   type DepictionSettings,
 } from "./depiction-settings.js";
@@ -94,6 +95,7 @@ function readControls(): DepictionSettings {
     padding: clampValue(dom.depictionPadding.value, 0, 0.3),
     labelPadding: clampValue(dom.depictionLabelPadding.value, 0, 1),
     bondOffset: clampValue(dom.depictionBondOffset.value, 0, 0.5),
+    scale: depictionScale(dom.depictionScale.value),
   };
 }
 
@@ -163,6 +165,7 @@ export function syncDepictionControls(): void {
   dom.depictionPadding.value = String(settings.padding);
   dom.depictionLabelPadding.value = String(settings.labelPadding);
   dom.depictionBondOffset.value = String(settings.bondOffset);
+  dom.depictionScale.value = String(settings.scale);
   syncOutputs();
 }
 
@@ -263,6 +266,7 @@ export function bindDepictionControls(onChange: () => void): void {
   dom.depictionMonochrome.addEventListener("change", apply);
   dom.depictionAcs.addEventListener("change", apply);
   dom.depictionRelayout.addEventListener("change", apply);
+  dom.depictionScale.addEventListener("change", apply);
   for (const input of [
     dom.depictionBondWidth,
     dom.depictionLabelSize,
@@ -287,11 +291,18 @@ export function bindDepictionControls(onChange: () => void): void {
   }
 }
 
-/** Give the SVG a document title, so a screen reader and a downloaded file both name it. */
+/**
+ * Give the SVG a document title, and set its export size.
+ *
+ * The scale multiplies width and height only, so the viewBox keeps the drawing intact and
+ * every stroke, font and path grows with it. RDKit's natural canvas is small for a wiki
+ * figure, and a bigger intrinsic size is what makes the exported SVG readable.
+ */
 function withTitle(
   svg: string,
   title: string,
   fitTo?: { width: number; height: number },
+  scale = 1,
 ): string {
   const parsed = new DOMParser().parseFromString(svg, "image/svg+xml");
   const root = parsed.documentElement;
@@ -319,7 +330,21 @@ function withTitle(
       root.setAttribute("height", `${fitTo.height}px`);
     }
   }
+  scaleCanvas(root, scale);
   return new XMLSerializer().serializeToString(root);
+}
+
+/** Multiply the width and height attributes, keeping the viewBox. */
+function scaleCanvas(root: Element, scale: number): void {
+  // Without a viewBox the user units are pixels, so a bigger canvas only adds empty space.
+  if (scale === 1 || root.getAttribute("viewBox") === null) return;
+  for (const name of ["width", "height"]) {
+    const raw = root.getAttribute(name);
+    if (raw === null) continue;
+    const value = Number.parseFloat(raw);
+    if (!Number.isFinite(value) || value <= 0) continue;
+    root.setAttribute(name, `${Math.round(value * scale)}px`);
+  }
 }
 
 /**
@@ -362,7 +387,10 @@ export async function buildDepiction(
         labelPadding: settings.labelPadding,
         bondOffset: settings.bondOffset,
       });
-      return { depiction: { svg: withTitle(svg, title, fitTo), engine: "rdkit" }, error: null };
+      return {
+        depiction: { svg: withTitle(svg, title, fitTo, settings.scale), engine: "rdkit" },
+        error: null,
+      };
     } catch (error) {
       rdkitUnavailable = true;
       rdkitError = error instanceof Error ? error.message : String(error);
@@ -378,7 +406,10 @@ export async function buildDepiction(
       settings.monochrome,
       name,
     );
-    return { depiction: { svg: withTitle(svg, title), engine: "rust" }, error: null };
+    return {
+      depiction: { svg: withTitle(svg, title, undefined, settings.scale), engine: "rust" },
+      error: null,
+    };
   } catch (error) {
     const rustError = error instanceof Error ? error.message : String(error);
     return { depiction: null, error: `${rdkitError}; ${rustError}` };

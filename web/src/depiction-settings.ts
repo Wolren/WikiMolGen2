@@ -49,11 +49,16 @@ export interface DepictionSettings {
   labelPadding: number;
   /** Distance between multiple bond lines; 0 keeps RDKit's default. */
   bondOffset: number;
+  /** Export size multiplier: RDKit's natural canvas is small for a wiki figure. */
+  scale: number;
 }
 
 export const MAX_BOND_WIDTH = 8;
 export const MAX_LABEL_SIZE = 36;
 export const MAX_LEGEND = 200;
+/** The export multipliers the scale control offers. */
+export const DEPICTION_SCALES = [2, 4, 8] as const;
+export const DEFAULT_DEPICTION_SCALE = 2;
 
 export const DEFAULT_DEPICTION_SETTINGS: DepictionSettings = {
   monochrome: false,
@@ -77,7 +82,14 @@ export const DEFAULT_DEPICTION_SETTINGS: DepictionSettings = {
   padding: 0,
   labelPadding: 0,
   bondOffset: 0,
+  scale: DEFAULT_DEPICTION_SCALE,
 };
+
+/** One of the offered multipliers; anything else falls back to the default. */
+export function depictionScale(value: unknown): number {
+  const parsed = typeof value === "number" ? value : Number(value);
+  return DEPICTION_SCALES.find((scale) => scale === parsed) ?? DEFAULT_DEPICTION_SCALE;
+}
 
 export function clampValue(value: unknown, min: number, max: number): number {
   const parsed = typeof value === "number" ? value : Number(value);
@@ -112,5 +124,6 @@ export function normaliseDepictionSettings(raw: unknown): DepictionSettings {
     padding: clampValue(record.padding, 0, 0.3),
     labelPadding: clampValue(record.labelPadding, 0, 1),
     bondOffset: clampValue(record.bondOffset, 0, 0.5),
+    scale: depictionScale(record.scale),
   };
 }

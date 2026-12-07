@@ -209,6 +209,7 @@ export const dom = {
   depictionLabelPaddingValue: required<HTMLOutputElement>("depiction-label-padding-value"),
   depictionBondOffset: required<HTMLInputElement>("depiction-bond-offset"),
   depictionBondOffsetValue: required<HTMLOutputElement>("depiction-bond-offset-value"),
+  depictionScale: required<HTMLSelectElement>("depiction-scale"),
   depictionPreset: required<HTMLSelectElement>("depiction-preset"),
   depictionPresetSave: required<HTMLButtonElement>("depiction-preset-save"),
   depictionPresetDelete: required<HTMLButtonElement>("depiction-preset-delete"),
@@ -316,6 +317,7 @@ export const state: AppState = {
     padding: 0,
     labelPadding: 0,
     bondOffset: 0,
+    scale: 2,
   },
   proteinOptions: {
     ligand: false,

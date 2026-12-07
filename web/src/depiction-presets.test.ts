@@ -50,4 +50,13 @@ describe("parseDepictionPresets", () => {
     expect(BUILTIN_DEPICTION_PRESETS[1]?.settings.acs1996).toBe(false);
     expect(BUILTIN_DEPICTION_PRESETS[1]?.settings.bondLength).toBeGreaterThan(0);
   });
+
+  it("keeps one of the offered export scales, with 2x as the default", () => {
+    // RDKit's natural canvas is small for a wiki figure; 2x is the app default.
+    expect(DEFAULT_DEPICTION_SETTINGS.scale).toBe(2);
+    expect(normaliseDepictionSettings({ scale: 8 }).scale).toBe(8);
+    expect(normaliseDepictionSettings({ scale: 4 }).scale).toBe(4);
+    expect(normaliseDepictionSettings({ scale: 3 }).scale).toBe(2);
+    expect(normaliseDepictionSettings({}).scale).toBe(2);
+  });
 });
