@@ -13,9 +13,13 @@ Molecule figures for Wikipedia, rendered in the browser.
 
 ![WikiMolGen 2 showing aspirin, the export toolbar and the Commons markup below](docs/screenshot.png)
 
-![Doxorubicin turning, then a zoom into the 4CR2 proteasome cartoon](docs/promo.gif)
+![Doxorubicin turning, then a zoom into the 4CR2 proteasome cartoon, light theme](docs/promo.gif)
 
-[Watch the promo as MP4](docs/promo.mp4)
+[Light theme MP4](docs/promo.mp4)
+
+![The same promo in the dark theme](docs/promo-dark.gif)
+
+[Dark theme MP4](docs/promo-dark.mp4)
 
 Type a compound name, a PubChem CID or a SMILES, or a PDB ID. The structure comes straight from PubChem or RCSB and is drawn by [patinae](https://github.com/zmactep/pymol-rs) in WebAssembly, or by RDKit as a skeletal SVG. The page also writes the `{{Infobox drug}}`, `{{Chembox}}` and Wikimedia Commons markup around the figure.
 
