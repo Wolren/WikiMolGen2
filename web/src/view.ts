@@ -21,6 +21,7 @@ import {
 import { resetDepictionZoom } from "./depiction-zoom.js";
 import { applyOrientation } from "./orientation.js";
 import { refreshOutput } from "./output.js";
+import { wheelNotches } from "./zoom.js";
 
 /** Say what to do with an empty stage; the overlay is also the busy and error surface. */
 export function showEmptyStage(): void {
@@ -238,7 +239,9 @@ dom.viewerHost.addEventListener(
     if (state.viewer === null || state.compound === null) return;
     event.preventDefault();
     event.stopPropagation();
-    zoomScene(event.deltaY < 0 ? 1 : -1);
+    // The delta, not its sign: a trackpad then moves the FOV in small steps.
+    const notches = wheelNotches(event.deltaY);
+    if (notches !== 0) zoomScene(notches);
   },
   { passive: false, capture: true },
 );
