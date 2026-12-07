@@ -215,7 +215,8 @@
 .stage-message.error {
   color: var(--danger);
   background: var(--danger-soft);
-  pointer-events: auto;
+  /* The message covers the whole stage: it must not swallow the toolbar's clicks. */
+  pointer-events: none;
 }
 
 /* The empty hint floats over the figure without dimming the toolbar above it. */

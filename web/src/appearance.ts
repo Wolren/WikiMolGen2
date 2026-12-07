@@ -686,6 +686,8 @@ export function bindAppearance(): void {
       // Depth cue is invisible at zero fog, so switching it on adds a light haze.
       if (state.look !== null && state.look.appearance.depth_cue && state.look.appearance.fog === 0) {
         state.look.appearance.fog = 0.25;
+        // The thumb must show the value the next slider move would otherwise discard.
+        dom.fog.value = "0.25";
       }
       syncOutputs();
       scheduleApply();

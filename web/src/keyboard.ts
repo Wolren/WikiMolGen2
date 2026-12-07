@@ -19,6 +19,8 @@ export function bindKeyboard(actions: KeyboardActions): void {
   window.addEventListener("keydown", (event) => {
     // A modal owns its keys: Ctrl+Enter must not load behind the batch dialog.
     if (document.querySelector("dialog[open]") !== null) return;
+    // A held key repeats; a shortcut must run once per press.
+    if (event.repeat) return;
 
     const target = event.target as HTMLElement | null;
     const tag = target?.tagName;

@@ -132,10 +132,14 @@ export function readableInk(background: string): string {
  */
 export function ensureContrast(colour: string, background: string, minimum: number): string {
   if (contrastRatio(colour, background) >= minimum) return colour;
+  // A mid-tone background can defeat the lighter direction; try both before giving up.
   const toward = relativeLuminance(background) > 0.5 ? "#000000" : "#ffffff";
-  for (let amount = 0.08; amount <= 1.0001; amount += 0.04) {
-    const candidate = mixHex(colour, toward, amount);
-    if (contrastRatio(candidate, background) >= minimum) return candidate;
+  const other = toward === "#000000" ? "#ffffff" : "#000000";
+  for (const target of [toward, other]) {
+    for (let amount = 0.08; amount <= 1.0001; amount += 0.04) {
+      const candidate = mixHex(colour, target, amount);
+      if (contrastRatio(candidate, background) >= minimum) return candidate;
+    }
   }
-  return toward;
+  return readableInk(background);
 }

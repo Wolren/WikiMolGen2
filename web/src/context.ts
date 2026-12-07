@@ -335,7 +335,8 @@ export function required<T extends HTMLElement>(id: string): T {
 
 export function setStatus(message: string, isError = false): void {
   dom.exportStatus.textContent = message;
-  dom.exportStatus.style.color = isError ? "#a3231b" : "";
+  // The class carries the theme's danger ink; an inline hex would not follow the theme.
+  dom.exportStatus.classList.toggle("is-error", isError);
 }
 
 export function describe(error: unknown): string {

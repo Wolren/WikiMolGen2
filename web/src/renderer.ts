@@ -312,12 +312,17 @@ const SUPERSAMPLE = 2;
 function frames(count: number): Promise<void> {
   return new Promise((resolve) => {
     let remaining = count;
+    const schedule = (): void => {
+      // requestAnimationFrame stops in a hidden tab, and an export must not wait for it.
+      if (document.hidden) window.setTimeout(step, 16);
+      else requestAnimationFrame(step);
+    };
     const step = (): void => {
       remaining -= 1;
       if (remaining <= 0) resolve();
-      else requestAnimationFrame(step);
+      else schedule();
     };
-    requestAnimationFrame(step);
+    schedule();
   });
 }
 
@@ -674,7 +679,8 @@ export class Renderer {
     if (view === null) return null;
     const position = view.slice(9, 12);
     const fov = view[17] ?? 0;
-    const distance = Math.abs(position[2] ?? 0) || Math.hypot(...position);
+    // The camera looks at the origin, so |z| alone understates the distance after a turn.
+    const distance = Math.hypot(position[0] ?? 0, position[1] ?? 0, position[2] ?? 0);
     if (!Number.isFinite(fov) || fov <= 0 || distance <= 0) return null;
     return {
       viewHeight: 2 * distance * Math.tan((fov * Math.PI) / 360),

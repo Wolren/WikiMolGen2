@@ -35,6 +35,14 @@ declare global {
   }
 }
 
+/** The RDKit bundle itself failed to load; a bad record is not the cause. */
+export class RdkitLoadError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "RdkitLoadError";
+  }
+}
+
 /** Where the script lives, relative to the served page. */
 const SCRIPT_URL = "vendor/rdkit/RDKit_minimal.js";
 
@@ -64,7 +72,7 @@ function loadScript(): Promise<RdkitModule> {
     const url = new URL(SCRIPT_URL, document.baseURI).href;
     // A stalled download must end in the Rust fallback, not a permanent overlay.
     const timer = window.setTimeout(() => {
-      reject(new Error("The RDKit module did not load within 30 s."));
+      reject(new RdkitLoadError("The RDKit module did not load within 30 s."));
     }, 30_000);
     const done = (module: RdkitModule): void => {
       window.clearTimeout(timer);
@@ -72,12 +80,17 @@ function loadScript(): Promise<RdkitModule> {
     };
     const fail = (error: unknown): void => {
       window.clearTimeout(timer);
-      reject(error);
+      // Every failure here is the bundle, never one record: the caller may retry.
+      reject(
+        error instanceof RdkitLoadError
+          ? error
+          : new RdkitLoadError(error instanceof Error ? error.message : String(error)),
+      );
     };
     const start = (): void => {
       const factory = window.initRDKitModule;
       if (typeof factory !== "function") {
-        fail(new Error("The RDKit module did not define its loader."));
+        fail(new RdkitLoadError("The RDKit module did not define its loader."));
         return;
       }
       // `locateFile` keeps the wasm beside the script in dev and in a built site.
@@ -94,7 +107,7 @@ function loadScript(): Promise<RdkitModule> {
     script.async = true;
     script.addEventListener("load", start);
     script.addEventListener("error", () => {
-      fail(new Error("The RDKit module failed to load."));
+      fail(new RdkitLoadError("The RDKit module failed to load."));
     });
     document.head.append(script);
   });

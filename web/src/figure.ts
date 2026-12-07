@@ -90,7 +90,8 @@ function exportSvg(): void {
  */
 async function exportPng(): Promise<void> {
   const viewer = state.viewer;
-  if (viewer === null) return;
+  // The Download button is disabled without a figure; the E shortcut reaches here too.
+  if (viewer === null || state.compound === null) return;
 
   const settings = readFigureSettings();
   const name = state.compound === null ? "molecule-3D.png" : exportName(structureKind());

@@ -44,7 +44,7 @@ import {
   saveProteinOptions,
 } from "./protein-options.js";
 import { Renderer, RendererUnavailable } from "./renderer.js";
-import { applyMode, queueDepiction, setMode, showEmptyStage, zoomScene } from "./view.js";
+import { applyMode, queueDepiction, setMode, showEmptyStage, showMode, zoomScene } from "./view.js";
 import { bindBatch } from "./batch.js";
 import { bindExport, exportFigure } from "./figure.js";
 import { bindFullscreen } from "./fullscreen.js";
@@ -169,6 +169,8 @@ function resetAllSettings(): void {
   state.depictionSettings = { ...DEFAULT_DEPICTION_SETTINGS };
   saveDepictionSettings(state.depictionSettings);
   syncDepictionControls();
+  // The open drawing was built from the old options; the defaults need a new one.
+  state.depiction = null;
   resetOrientation();
 
   dom.exportWidth.value = "1600";
@@ -197,7 +199,8 @@ function resetAllSettings(): void {
   dom.settingsPresetNote.textContent = "All settings reset.";
   dom.resetAllConfirm.hidden = true;
   refreshOutput();
-  applyMode();
+  if (state.mode === "2d") void showMode("2d");
+  else applyMode();
   if (state.viewer !== null && state.compound !== null && state.look !== null) {
     void state.viewer
       .applyLook(appliedLook() ?? state.look)

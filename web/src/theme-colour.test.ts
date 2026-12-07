@@ -63,6 +63,12 @@ describe("contrast", () => {
     expect(contrastRatio(lifted, "#ffffff")).toBeGreaterThanOrEqual(4.5);
   });
 
+  it("turns to the other direction on a mid-tone surface", () => {
+    // Neither pure white nor the original grey clears 4.5 on #999999; a dark mix does.
+    const lifted = ensureContrast("#8a8a8a", "#999999", 4.5);
+    expect(contrastRatio(lifted, "#999999")).toBeGreaterThanOrEqual(4.5);
+  });
+
   it("leaves a passing ink alone", () => {
     expect(ensureContrast("#000000", "#ffffff", 4.5)).toBe("#000000");
   });

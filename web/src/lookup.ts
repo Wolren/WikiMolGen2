@@ -259,6 +259,8 @@ async function loadProteinInput(id: string, token: number): Promise<void> {
     if (token !== loadToken) return;
     if (error instanceof ProteinError) setStatus(error.message, true);
     else setStatus(`Could not load ${id}: ${describe(error)}`, true);
+    // The previous figure may still own the stage, so the toolbar follows the state.
+    applyMode();
   } finally {
     if (token === loadToken) setBusy(false);
   }

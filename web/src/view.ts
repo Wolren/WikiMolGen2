@@ -35,11 +35,16 @@ let engineLoaded = false;
 
 /** Rebuild an open 2D view after a drawing control changed, once per quiet spell. */
 let depictionTimer = 0;
+/** The newest mode choice; a slow 2D build must not undo a later 3D click. */
+let modeToken = 0;
+/** The newest queued rebuild; an older one must not paint over it. */
+let rebuildToken = 0;
 
 export function queueDepiction(): void {
   if (state.depictionSource === null) return;
   if (state.mode !== "2d") {
-    // The next switch to 2D rebuilds with the new options.
+    // The next switch to 2D rebuilds with the new options, so drop any running build.
+    rebuildToken += 1;
     state.depiction = null;
     return;
   }
@@ -50,16 +55,15 @@ export function queueDepiction(): void {
 }
 
 async function rebuildDepiction(): Promise<void> {
-  if (state.depictionSource === null) return;
+  const source = state.depictionSource;
+  if (source === null) return;
+  const token = ++rebuildToken;
   const previous = state.depiction;
   const inks = appliedLook()?.appearance.element_colors ?? [];
-  const name = state.compound?.name ?? state.depictionSource.name;
-  const built = await buildDepiction(
-    name,
-    state.depictionSource.bytes,
-    inks,
-    state.depictionSettings,
-  );
+  const name = state.compound?.name ?? source.name;
+  const built = await buildDepiction(name, source.bytes, inks, state.depictionSettings);
+  // A newer rebuild, or a different structure, owns the stage now.
+  if (token !== rebuildToken || state.depictionSource !== source) return;
   if (built.depiction === null) {
     setStatus(`The 2D drawing failed: ${built.error}`, true);
     state.depiction = previous;
@@ -76,8 +80,10 @@ async function rebuildDepiction(): Promise<void> {
  * inside `buildDepiction`, so this returns without a drawing only when both fail.
  */
 export async function showMode(mode: ViewMode): Promise<void> {
+  const token = ++modeToken;
   if (mode === "2d") {
     if (state.protein !== null || state.depictionSource === null) return;
+    const source = state.depictionSource;
     if (state.depiction === null) {
       setBusy(
         true,
@@ -87,20 +93,18 @@ export async function showMode(mode: ViewMode): Promise<void> {
       );
       try {
         const inks = appliedLook()?.appearance.element_colors ?? [];
-        const name = state.compound?.name ?? state.depictionSource.name;
-        const built = await buildDepiction(
-          name,
-          state.depictionSource.bytes,
-          inks,
-          state.depictionSettings,
-        );
+        const name = state.compound?.name ?? source.name;
+        const built = await buildDepiction(name, source.bytes, inks, state.depictionSettings);
         if (built.depiction === null) {
-          setStatus(`The 2D drawing failed: ${built.error}`, true);
+          if (token === modeToken) setStatus(`The 2D drawing failed: ${built.error}`, true);
           return;
         }
+        // Keep the drawing even when the user has already gone back to 3D.
         state.depiction = built.depiction;
         engineLoaded = true;
+        if (token !== modeToken || state.depictionSource !== source) return;
       } finally {
+        // A later 3D click does not clear the overlay itself, so this build must.
         setBusy(false);
       }
     }

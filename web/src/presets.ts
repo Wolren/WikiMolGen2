@@ -35,6 +35,19 @@ export const SETTING_FIELDS = [
   "antialias",
 ] as const;
 
+/** The fields that are switches, so an imported value keeps its type. */
+const BOOLEAN_FIELDS = new Set<string>([
+  "valence",
+  "shadows",
+  "ambient_occlusion",
+  "silhouettes",
+  "depth_cue",
+  "antialias",
+]);
+
+/** The supersample values the export select offers. */
+const QUALITY_OPTIONS = [2, 3, 4, 6];
+
 export interface SettingsPreset {
   id: string;
   label: string;
@@ -173,11 +186,17 @@ export function parsePresetFile(
     if (typeof raw.appearance === "object" && raw.appearance !== null) {
       const source = raw.appearance as Record<string, unknown>;
       for (const field of SETTING_FIELDS) {
-        if (field in source) appearance[field] = source[field];
+        const value = source[field];
+        // A JSON file can carry a string where a number belongs; never pass it on.
+        if (BOOLEAN_FIELDS.has(field)) {
+          if (typeof value === "boolean") appearance[field] = value;
+        } else if (typeof value === "number" && Number.isFinite(value)) {
+          appearance[field] = value;
+        }
       }
     }
     const quality =
-      typeof raw.quality === "number" && Number.isFinite(raw.quality)
+      typeof raw.quality === "number" && QUALITY_OPTIONS.includes(Math.round(raw.quality))
         ? Math.round(raw.quality)
         : 4;
     presets.push({ name, appearance: appearance as Partial<Appearance>, quality });

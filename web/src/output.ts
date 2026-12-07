@@ -26,6 +26,7 @@ import {
   type StructureKindId,
 } from "./context.js";
 import { linkRows } from "./links.js";
+import { localIsoDate } from "./local-date.js";
 import type { Compound } from "./pubchem.js";
 
 /** The upload details the Commons block uses; the author starts from storage. */
@@ -35,7 +36,13 @@ let commonsDetails = loadCommonsDetails();
 function copyBlock(node: HTMLElement, label: string): void {
   const text = node.textContent ?? "";
   if (text === "") return;
-  void navigator.clipboard.writeText(text).then(
+  // The async clipboard is absent on plain HTTP and in some embedded browsers.
+  const clipboard = (navigator as Navigator & { clipboard?: Clipboard }).clipboard;
+  if (clipboard === undefined) {
+    setStatus("The clipboard is not available in this browser.", true);
+    return;
+  }
+  void clipboard.writeText(text).then(
     () => setStatus(`Copied the ${label}.`),
     () => setStatus("The clipboard is not available in this browser.", true),
   );
@@ -205,7 +212,7 @@ export function refreshOutput(): void {
   // The boxes and the upload text share a panel: the article cites the file the text names.
   dom.outputDrugbox.textContent = protein ? "" : drugbox(state.compoundJson, fileName);
   dom.outputChembox.textContent = protein ? "" : chembox(state.compoundJson, fileName);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localIsoDate();
   const license = resolveLicense(kind);
   const commons = commonsInformation(
     state.compoundJson,

@@ -996,6 +996,23 @@ console.log(`reset flow: ${resetFlow}`);
 if (isProtein) {
   console.log("2d: skipped (a protein has no flat record)");
 } else {
+  // The first 2D open loads RDKit. A 3D click during that wait must win.
+  await evaluate(session, "document.getElementById('mode-2d').click(), true");
+  await evaluate(session, "document.getElementById('mode-3d').click(), true");
+  await new Promise((done) => setTimeout(done, 4000));
+  const modeRace = JSON.parse(
+    await evaluate(
+      session,
+      `JSON.stringify({
+         twoD: document.getElementById('mode-2d').getAttribute('aria-selected'),
+         threeD: document.getElementById('mode-3d').getAttribute('aria-selected'),
+       })`,
+    ),
+  );
+  if (modeRace.twoD === "true" || modeRace.threeD !== "true") {
+    failures.push(`the 2D build overrode a later 3D click: ${JSON.stringify(modeRace)}`);
+  }
+  console.log(`2d mode race: ${JSON.stringify(modeRace)}`);
   // A typed name belongs to the figure it was typed on, so the 2D switch must drop it.
   await evaluate(
     session,

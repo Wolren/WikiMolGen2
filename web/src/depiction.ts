@@ -25,7 +25,7 @@ import {
   saveDepictionPresets,
   type DepictionPreset,
 } from "./depiction-presets.js";
-import { depictWithRdkit } from "./rdkit.js";
+import { depictWithRdkit, RdkitLoadError } from "./rdkit.js";
 import { attachDepictionZoom, detachDepictionZoom } from "./depiction-zoom.js";
 import { newId, uniqueName } from "./names.js";
 
@@ -392,7 +392,8 @@ export async function buildDepiction(
         error: null,
       };
     } catch (error) {
-      rdkitUnavailable = true;
+      // One unreadable record must not disable RDKit for the rest of the session.
+      if (error instanceof RdkitLoadError) rdkitUnavailable = true;
       rdkitError = error instanceof Error ? error.message : String(error);
     }
   }

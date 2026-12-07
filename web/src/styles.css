@@ -380,6 +380,10 @@ body {
   color: var(--faint);
 }
 
+.figure-status.is-error {
+  color: var(--danger);
+}
+
 .figure-status:empty {
   display: none;
 }

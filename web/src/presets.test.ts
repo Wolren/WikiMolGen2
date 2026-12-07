@@ -63,6 +63,25 @@ describe("parsePresetFile", () => {
     expect(result.presets[0]?.appearance).toEqual({ stick_radius: 0.25 });
   });
 
+  it("keeps a switch a boolean and a size a number", () => {
+    // A hand-edited file can carry "0.2" and true where the panel expects types.
+    const text = JSON.stringify({
+      kind: "wikimolgen2-presets",
+      version: 1,
+      presets: [
+        {
+          name: "Typed",
+          appearance: { stick_radius: "0.2", valence: "yes", depth_cue: true, ambient: 0.4 },
+          quality: 999,
+        },
+      ],
+    });
+    const result = parsePresetFile(text);
+    if ("error" in result) throw new Error(result.error);
+    expect(result.presets[0]?.appearance).toEqual({ depth_cue: true, ambient: 0.4 });
+    expect(result.presets[0]?.quality).toBe(4);
+  });
+
   it("fails when no preset has a name", () => {
     const text = JSON.stringify({
       kind: "wikimolgen2-presets",
