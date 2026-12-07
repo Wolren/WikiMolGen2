@@ -57,14 +57,13 @@ function close(): void {
   rows = [];
   dom.suggestions.hidden = true;
   dom.suggestions.replaceChildren();
-  dom.lookupHint.hidden = false;
   dom.identifier.setAttribute("aria-expanded", "false");
   dom.identifier.removeAttribute("aria-activedescendant");
 }
 
 function open(): void {
+  // The hint keeps its line: hiding it would change the whole section's height.
   dom.suggestions.hidden = false;
-  dom.lookupHint.hidden = true;
   dom.identifier.setAttribute("aria-expanded", "true");
 }
 

@@ -427,6 +427,19 @@ if (popular < 5) {
   );
   failures.push(`the empty field offers ${popular} suggestions; ${diag}`);
 }
+// The hint keeps its line while the list is open, so the section height does not jump.
+const hintState = JSON.parse(
+  await evaluate(
+    session,
+    `(() => {
+       const hint = document.getElementById('lookup-hint');
+       return JSON.stringify({ hidden: hint.hidden, height: hint.getBoundingClientRect().height });
+     })()`,
+  ),
+);
+if (hintState.hidden !== false || hintState.height <= 0) {
+  failures.push(`the lookup hint is ${JSON.stringify(hintState)} while the list is open`);
+}
 const aspirinHint = await evaluate(
   session,
   `(() => {

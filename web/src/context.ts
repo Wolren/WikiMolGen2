@@ -225,7 +225,6 @@ export const dom = {
   fullscreen: required<HTMLButtonElement>("fullscreen"),
   shortcuts: required<HTMLDetailsElement>("shortcuts"),
   suggestions: required<HTMLDivElement>("suggestions"),
-  lookupHint: required<HTMLParagraphElement>("lookup-hint"),
   batchOpen: required<HTMLButtonElement>("batch-open"),
   batchDialog: required<HTMLDialogElement>("batch"),
   batchInput: required<HTMLTextAreaElement>("batch-input"),
