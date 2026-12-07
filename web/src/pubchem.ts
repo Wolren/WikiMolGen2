@@ -109,6 +109,9 @@ type CompoundFields = { [K in keyof Compound]?: Compound[K] | undefined };
 
 export class LookupError extends Error {}
 
+/** The service answered, and it has nothing under that name. */
+export class NotFoundError extends LookupError {}
+
 /**
  * Resolve a name, CID or SMILES and fetch the structure records.
  *
@@ -238,7 +241,7 @@ async function fetchProperties(identifier: string): Promise<Record<string, unkno
     return row;
   }
 
-  throw new LookupError(`PubChem has no compound for “${identifier}”.`);
+  throw new NotFoundError(`PubChem has no compound for “${identifier}”.`);
 }
 
 /** The single row inside PubChem's `PropertyTable` envelope. */
@@ -248,7 +251,7 @@ function propertiesRow(json: Record<string, unknown>): Record<string, unknown> |
 }
 
 /** A compact token with bonds, ring digits or element symbols is worth a SMILES call. */
-function looksLikeSmiles(value: string): boolean {
+export function looksLikeSmiles(value: string): boolean {
   if (/\s/.test(value)) return false;
   if (/[=#@()[\]\/\\]/.test(value)) return true;
   if (/^[A-Z][a-z]?[A-Z0-9]*$/.test(value)) return true;

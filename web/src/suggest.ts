@@ -10,13 +10,13 @@
 import { popularEntries, searchCatalogue, type CatalogueEntry } from "./catalogue.js";
 import { dom } from "./context.js";
 import { requestJson } from "./net.js";
+import { pdbSearchQuery, RCSB_SEARCH } from "./protein.js";
 
 /** How many live names and PDB entries to ask for. */
 const LIVE_COMPOUNDS = 8;
 const LIVE_PROTEINS = 5;
 
 const PUBCHEM_AUTOCOMPLETE = "https://pubchem.ncbi.nlm.nih.gov/rest/autocomplete/compound";
-const RCSB_SEARCH = "https://search.rcsb.org/rcsbsearch/v2/query";
 const RCSB_ENTRY = "https://data.rcsb.org/rest/v1/core/entry";
 
 interface Suggestion {
@@ -137,11 +137,6 @@ async function searchPubChem(query: string, token: number): Promise<Suggestion[]
 }
 
 async function searchRcsb(query: string, token: number): Promise<Suggestion[]> {
-  const body = JSON.stringify({
-    query: { type: "terminal", service: "full_text", parameters: { value: query } },
-    return_type: "entry",
-    request_options: { paginate: { start: 0, rows: LIVE_PROTEINS } },
-  });
   const json = await requestJson<{
     result_set?: (string | { identifier?: string })[];
   }>(RCSB_SEARCH, {
@@ -150,7 +145,7 @@ async function searchRcsb(query: string, token: number): Promise<Suggestion[]> {
     init: {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body,
+      body: pdbSearchQuery(query, LIVE_PROTEINS),
     },
   });
   // The default answer carries objects with an `identifier`; `compact` carries strings.

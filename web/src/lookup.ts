@@ -7,12 +7,13 @@
 
 import { looksJson, proteinLooksJson } from "../pkg/wikimolgen2_wasm.js";
 import { appliedLook, syncAppearance } from "./appearance.js";
+import { exactProtein } from "./catalogue.js";
 import { cloneLook, describe, dom, setBusy, setStatus, state, type Look } from "./context.js";
 import { renderLooks } from "./looks.js";
 import { applyOrientation } from "./orientation.js";
 import { refreshOutput } from "./output.js";
-import { enrichCompound, LookupError, loadCompound } from "./pubchem.js";
-import { ProteinError, loadProtein, pdbIdOf } from "./protein.js";
+import { enrichCompound, loadCompound, LookupError, looksLikeSmiles, NotFoundError } from "./pubchem.js";
+import { ProteinError, loadProtein, pdbIdOf, searchPdbByName } from "./protein.js";
 import { addRecent, loadRecent, saveRecent, type RecentFigure } from "./recent.js";
 import { applyMode, showMode } from "./view.js";
 
@@ -90,7 +91,8 @@ export async function loadFromInput(): Promise<void> {
   }
 
   const token = ++loadToken;
-  const pdb = pdbIdOf(identifier);
+  // A PDB ID, or a protein name the local index knows exactly.
+  const pdb = pdbIdOf(identifier) ?? exactProtein(identifier)?.id ?? null;
   if (pdb !== null) {
     await loadProteinInput(pdb, token);
     return;
@@ -176,6 +178,15 @@ export async function loadFromInput(): Promise<void> {
     revealFigure();
   } catch (error) {
     if (token !== loadToken) return;
+    // A name PubChem does not know may be a protein: ask the PDB before giving up.
+    if (error instanceof NotFoundError && !looksLikeSmiles(identifier)) {
+      const proteinId = await searchPdbByName(identifier);
+      if (token !== loadToken) return;
+      if (proteinId !== null) {
+        await loadProteinInput(proteinId, token);
+        return;
+      }
+    }
     if (error instanceof LookupError) {
       setStatus(error.message, true);
     } else {

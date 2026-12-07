@@ -90,15 +90,40 @@ export const CATALOGUE: CatalogueEntry[] = [
   { kind: "protein", label: "Calmodulin", id: "3CLN", note: "calcium sensor" },
   { kind: "protein", label: "Crambin", id: "1CRN", note: "plant protein" },
   { kind: "protein", label: "Glucagon", id: "1GCN", note: "peptide hormone" },
-  { kind: "protein", label: "Haemoglobin, deoxy", id: "4HHB", note: "human, alpha2 beta2" },
-  { kind: "protein", label: "Haemoglobin, oxy", id: "1HHO", note: "human, alpha2 beta2" },
-  { kind: "protein", label: "Lysozyme", id: "2LYZ", note: "enzyme, hen egg white" },
+  { kind: "protein", label: "Haemoglobin, deoxy", id: "4HHB", note: "human, alpha2 beta2", synonyms: "hemoglobin, deoxyhemoglobin" },
+  { kind: "protein", label: "Haemoglobin, oxy", id: "1HHO", note: "human, alpha2 beta2", synonyms: "hemoglobin, oxyhemoglobin" },
+  { kind: "protein", label: "Lysozyme", id: "2LYZ", note: "enzyme, hen egg white", synonyms: "muramidase" },
   { kind: "protein", label: "Myoglobin", id: "1MBN", note: "oxygen carrier, sperm whale" },
-  { kind: "protein", label: "SARS-CoV-2 main protease", id: "6LU7", note: "with inhibitor N3" },
+  { kind: "protein", label: "SARS-CoV-2 main protease", id: "6LU7", note: "with inhibitor N3", synonyms: "mpro, 3cl protease" },
   { kind: "protein", label: "Triosephosphate isomerase", id: "7TIM", note: "TIM-barrel enzyme" },
   { kind: "protein", label: "Trypsin", id: "2PTN", note: "serine protease, bovine" },
   { kind: "protein", label: "Ubiquitin", id: "1UBQ", note: "regulatory protein" },
 ];
+
+/** Synonyms are one comma-separated string; match one term, not the whole list. */
+function synonymTerms(entry: CatalogueEntry): string[] {
+  return (entry.synonyms ?? "")
+    .split(",")
+    .map((term) => term.trim().toLowerCase())
+    .filter((term) => term !== "");
+}
+
+/**
+ * A protein whose label or a synonym is exactly `query`, for a typed lookup.
+ *
+ * The suggestion list already offers these by PDB ID. This makes the typed name work
+ * without a round trip to PubChem.
+ */
+export function exactProtein(query: string): CatalogueEntry | null {
+  const needle = query.trim().toLowerCase();
+  if (needle === "") return null;
+  for (const entry of CATALOGUE) {
+    if (entry.kind !== "protein") continue;
+    if (entry.label.toLowerCase() === needle) return entry;
+    if (synonymTerms(entry).includes(needle)) return entry;
+  }
+  return null;
+}
 
 /** Everything the local search looks at, lower case. */
 function searchText(entry: CatalogueEntry): string {

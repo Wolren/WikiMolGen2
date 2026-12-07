@@ -641,7 +641,8 @@ const names = JSON.parse(
        field.focus();
        field.value = 'Aspirin custom name';
        field.dispatchEvent(new Event('input', { bubbles: true }));
-       field.blur();
+       // An offscreen window may not hold focus, so blur() alone is unreliable here.
+       field.dispatchEvent(new FocusEvent('blur'));
        const typed = field.value;
        const armed = !reset.disabled;
        const afterTyping = {
@@ -1020,11 +1021,16 @@ if (isProtein) {
        field.focus();
        field.value = 'Aspirin on the stage';
        field.dispatchEvent(new Event('input', { bubbles: true }));
-       field.blur();
+       // An offscreen window may not hold focus, so blur() alone is unreliable here.
+       field.dispatchEvent(new FocusEvent('blur'));
        return true;
      })()`,
   );
-  await evaluate(session, "document.getElementById('mode-2d').click(), true");
+  // A real click moves focus off the field; a programmatic one does not, so do it here.
+  await evaluate(
+    session,
+    "(() => { const button = document.getElementById('mode-2d'); button.focus(); button.click(); return true; })()",
+  );
   const svgSize = await poll(async () => {
     const size = await evaluate(
       session,
@@ -2094,6 +2100,17 @@ if (args.protein) {
     if (transValues.loop !== "#ffffff") failures.push(`the trans loop reads ${transValues.loop}`);
     if (transValues.outlines !== true) failures.push("the trans look has no outline");
   }
+  // A protein name typed into the field resolves through the local index.
+  await evaluate(
+    session,
+    "(() => { const field = document.getElementById('identifier'); field.value = 'ubiquitin'; document.getElementById('lookup').requestSubmit(); return true; })()",
+  );
+  const proteinByName = await poll(async () => {
+    const status = await evaluate(session, "document.getElementById('export-status').textContent");
+    return status.includes("Loaded 1UBQ") ? status : null;
+  }, 120_000);
+  if (proteinByName === null) failures.push("a protein name did not load its PDB entry");
+  else console.log(`protein by name: ${proteinByName}`);
 }
 // `--reset-confirm true` opens the slider reset question so the screenshot shows it.
 if (args["reset-confirm"]) {

@@ -5,13 +5,16 @@
  * PDB entry directly, the same way it talks to PubChem. Nothing is proxied.
  */
 
-import { HttpError, NetworkError, requestBytes } from "./net.js";
+import { HttpError, NetworkError, requestBytes, requestJson } from "./net.js";
 
 const RCSB = "https://files.rcsb.org/download";
+/** Full-text entry search, shared with the suggestion list. */
+export const RCSB_SEARCH = "https://search.rcsb.org/rcsbsearch/v2/query";
 
 /** One PDB file is a few hundred kilobytes at most; a stalled fetch is not a slow record. */
 const REQUEST_TIMEOUT_MS = 15_000;
 const RECORD_CACHE_MS = 300_000;
+const SEARCH_TIMEOUT_MS = 6_000;
 
 export class ProteinError extends Error {}
 
@@ -71,4 +74,39 @@ export async function loadProtein(id: string): Promise<ProteinRecord> {
     throw new ProteinError(`RCSB PDB returned no PDB record for ${id}.`);
   }
   return { id, name: `${id}.pdb`, bytes };
+}
+
+/** The RCSB full-text query body, shared by the suggestion list and the name fallback. */
+export function pdbSearchQuery(query: string, rows: number): string {
+  return JSON.stringify({
+    query: { type: "terminal", service: "full_text", parameters: { value: query } },
+    return_type: "entry",
+    request_options: { paginate: { start: 0, rows } },
+  });
+}
+
+/** The best PDB entry for a protein name, or null when the search fails or is empty. */
+export async function searchPdbByName(query: string): Promise<string | null> {
+  const trimmed = query.trim();
+  if (trimmed.length < 2) return null;
+  try {
+    const json = await requestJson<{ result_set?: (string | { identifier?: string })[] }>(
+      RCSB_SEARCH,
+      {
+        timeoutMs: SEARCH_TIMEOUT_MS,
+        retries: 0,
+        init: {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: pdbSearchQuery(trimmed, 1),
+        },
+      },
+    );
+    const first = json.result_set?.[0];
+    const id = typeof first === "string" ? first : first?.identifier;
+    return typeof id === "string" && id !== "" ? id.toUpperCase() : null;
+  } catch {
+    // A name search is a fallback; its failure must not hide the compound error.
+    return null;
+  }
 }
