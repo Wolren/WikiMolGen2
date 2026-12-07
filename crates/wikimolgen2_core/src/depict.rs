@@ -134,9 +134,13 @@ fn parse_bond(line: &str) -> Option<Bond> {
     }
     let a: usize = line.get(0..3)?.trim().parse().ok()?;
     let b: usize = line.get(3..6)?.trim().parse().ok()?;
+    // Atom indices are 1-based; 0 is malformed, not atom 1.
+    if a == 0 || b == 0 {
+        return None;
+    }
     let order: u8 = line.get(6..9)?.trim().parse().ok()?;
     let stereo: u8 = line.get(9..12).and_then(|raw| raw.trim().parse().ok()).unwrap_or(0);
-    Some(Bond { a: a.saturating_sub(1), b: b.saturating_sub(1), order, stereo })
+    Some(Bond { a: a - 1, b: b - 1, order, stereo })
 }
 
 /// V2000 charge codes: 1..=3 positive, 5..=7 negative, 4 is a radical.
@@ -479,4 +483,23 @@ fn escape_xml(value: &str) -> String {
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_bond_index_zero_is_rejected() {
+        // V2000 atom indices are 1-based; 0 must not silently become atom 1.
+        let block = "\
+  Mrv
+
+  2  1  0  0  0  0            999 V2000
+    0.0000    0.0000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
+    1.5000    0.0000    0.0000 O   0  0  0  0  0  0  0  0  0  0  0  0
+  0  2  1  0  0  0  0
+M  END";
+        assert!(matches!(parse_v2000(block), Err(DepictionError::Bond(1))));
+    }
 }

@@ -293,17 +293,24 @@ impl Compound {
     /// Commons names read better with the common name ("Aspirin") than with a systematic
     /// one, which is why the synonym list wins; the order comes from the predecessor tool.
     pub fn primary_name(&self) -> String {
-        self.synonyms
+        // A blank candidate must not block the IUPAC name behind it.
+        for candidate in self
+            .synonyms
             .first()
-            .map(|s| s.trim().to_string())
-            .filter(|s| !s.is_empty())
-            .or_else(|| self.name.clone())
-            .or_else(|| self.iupac_name.clone())
-            .filter(|s| !s.trim().is_empty())
-            .unwrap_or_else(|| match self.cid {
-                Some(cid) => format!("Compound {cid}"),
-                None => "Compound".to_string(),
-            })
+            .map(String::as_str)
+            .into_iter()
+            .chain(self.name.as_deref())
+            .chain(self.iupac_name.as_deref())
+        {
+            let trimmed = candidate.trim();
+            if !trimmed.is_empty() {
+                return trimmed.to_string();
+            }
+        }
+        match self.cid {
+            Some(cid) => format!("Compound {cid}"),
+            None => "Compound".to_string(),
+        }
     }
 
     /// Element counts parsed from the molecular formula, in element-symbol order.
@@ -314,7 +321,7 @@ impl Compound {
         let Some(formula) = self.molecular_formula.as_deref() else {
             return Vec::new();
         };
-        let mut out = Vec::new();
+        let mut out: Vec<(String, u32)> = Vec::new();
         let mut chars = formula.chars().peekable();
         while let Some(c) = chars.next() {
             if !c.is_ascii_uppercase() {
@@ -337,7 +344,12 @@ impl Compound {
                 }
             }
             let count = digits.parse::<u32>().unwrap_or(1);
-            out.push((symbol, count));
+            // A formula can name an element twice, as C6H5OH does: one count per symbol.
+            if let Some(entry) = out.iter_mut().find(|(existing, _)| *existing == symbol) {
+                entry.1 = entry.1.saturating_add(count);
+            } else {
+                out.push((symbol, count));
+            }
         }
         out
     }
@@ -496,7 +508,10 @@ pub fn drugbox(compound: &Compound, image: &str) -> String {
         chemical.push((element, count.to_string()));
     }
     if let Some(weight) = compound.molecular_weight {
-        chemical.push(("molecular_weight".to_string(), format!("{} g/mol", trim_number(weight))));
+        let text = trim_number(weight);
+        if !text.is_empty() {
+            chemical.push(("molecular_weight".to_string(), format!("{text} g/mol")));
+        }
     }
     section(&mut lines, "<!-- Chemical data -->", &chemical);
 
@@ -564,13 +579,19 @@ pub fn chembox(compound: &Compound, image: &str) -> String {
         properties.push((element, count.to_string()));
     }
     if let Some(weight) = compound.molecular_weight {
-        properties.push(("MolarMass".to_string(), format!("{} g/mol", trim_number(weight))));
+        let text = trim_number(weight);
+        if !text.is_empty() {
+            properties.push(("MolarMass".to_string(), format!("{text} g/mol")));
+        }
     }
     // xlogP is the computed value; the experimental one wins when both are known, and
     // only one of them is written (two `| LogP =` lines leave the article undefined).
     let logp = compound.logp_experimental.or(compound.xlogp);
     if let Some(logp) = logp {
-        properties.push(("LogP".to_string(), trim_number(logp)));
+        let text = trim_number(logp);
+        if !text.is_empty() {
+            properties.push(("LogP".to_string(), text));
+        }
     }
     if !properties.is_empty() {
         out.push_str("\n|Section2={{Chembox Properties\n");
@@ -686,8 +707,8 @@ fn strip_image_extension(stem: &str) -> &str {
 /// The Commons `{{Information}}` + licence + category block.
 ///
 /// `license_template` is the body of the licence call, e.g. `Self|cc-by-sa-4.0`. An empty
-/// or unusable one takes the kind's default. The author is escaped, so a typed separator
-/// cannot break the template.
+/// or unusable one takes the kind's default. The name and the author are escaped, so a
+/// typed separator cannot break the template.
 pub fn commons_information(
     compound: &Compound,
     kind: StructureKind,
@@ -695,7 +716,7 @@ pub fn commons_information(
     license_template: &str,
     iso_date: &str,
 ) -> String {
-    let name = compound.primary_name();
+    let name = sanitize(&compound.primary_name());
     let author = sanitize(author.trim());
     let author = if author.trim().is_empty() {
         "WikiMolGen 2".to_string()
@@ -749,13 +770,19 @@ fn percent_encode(value: &str) -> String {
 /// Drop the trailing `.0` that `f64` formatting adds, so 180.16 stays 180.16 but 180
 /// prints as 180 rather than 180.0.
 fn trim_number(value: f64) -> String {
-    if value.fract() == 0.0 {
-        format!("{}", value as i64)
-    } else {
-        // PubChem reports at most four decimals; trimming avoids 12.340000000000001.
-        let text = format!("{value:.4}");
-        text.trim_end_matches('0').trim_end_matches('.').to_string()
+    if !value.is_finite() {
+        return String::new();
     }
+    // An i64 cast is exact only well inside its range; a huge value keeps an exponent.
+    if value.fract() == 0.0 && value.abs() < 1e15 {
+        return format!("{}", value as i64);
+    }
+    if value.abs() >= 1e15 {
+        return format!("{value:e}");
+    }
+    // PubChem reports at most four decimals; trimming avoids 12.340000000000001.
+    let text = format!("{value:.4}");
+    text.trim_end_matches('0').trim_end_matches('.').to_string()
 }
 
 /// Collect `(parameter, value)` pairs, skipping absent and empty values and sanitising
@@ -1091,5 +1118,45 @@ mod tests {
 
         let cc = commons_upload_url("a.png", "b", "cc-by-sa-4.0");
         assert!(cc.ends_with("&wpLicense=cc-by-sa-4.0"));
+    }
+
+    #[test]
+    fn repeated_element_symbols_merge_into_one_count() {
+        // Phenol C6H5OH: the trailing H is the hydroxyl one, so H totals 6.
+        let compound =
+            Compound { molecular_formula: Some("C6H5OH".to_string()), ..Compound::default() };
+        assert_eq!(
+            compound.element_counts(),
+            vec![("C".to_string(), 6), ("H".to_string(), 6), ("O".to_string(), 1)]
+        );
+    }
+
+    #[test]
+    fn a_blank_name_does_not_block_the_iupac_fallback() {
+        let compound = Compound {
+            name: Some("   ".to_string()),
+            iupac_name: Some("ethanol".to_string()),
+            cid: Some(702),
+            ..Compound::default()
+        };
+        assert_eq!(compound.primary_name(), "ethanol");
+    }
+
+    #[test]
+    fn commons_information_escapes_the_compound_name() {
+        // A PubChem synonym or a typed name can carry template syntax.
+        let compound = Compound { name: Some("Foo|bar}}baz".to_string()), ..Compound::default() };
+        let text = commons_information(&compound, StructureKind::ThreeD, "", "auto", "2026-11-19");
+        assert!(!text.contains("Foo|bar}}baz"), "the raw name must not reach the template");
+        assert!(text.contains("Foo{{!}}bar&#125;&#125;baz"));
+    }
+
+    #[test]
+    fn trim_number_keeps_large_and_non_finite_values_honest() {
+        assert_eq!(trim_number(180.0), "180");
+        assert_eq!(trim_number(180.16), "180.16");
+        assert_eq!(trim_number(1e300), "1e300");
+        assert_eq!(trim_number(f64::INFINITY), "");
+        assert_eq!(trim_number(f64::NAN), "");
     }
 }

@@ -18,6 +18,10 @@ pub enum ImageError {
 /// A capture of an empty scene trims to a single pixel rather than to nothing, so the
 /// caller can still report a size instead of dividing by zero downstream.
 pub fn trim_to_content(img: &RgbaImage, tolerance: u8) -> RgbaImage {
+    if img.width() == 0 || img.height() == 0 {
+        // No corner to sample and no content to find.
+        return RgbaImage::from_pixel(1, 1, Rgba([0, 0, 0, 0]));
+    }
     let background = *img.get_pixel(0, 0);
     let (mut left, mut top) = (u32::MAX, u32::MAX);
     let (mut right, mut bottom) = (0u32, 0u32);
@@ -41,6 +45,10 @@ pub fn trim_to_content(img: &RgbaImage, tolerance: u8) -> RgbaImage {
 /// Copy a sub-rectangle out. Clamped to the image, so callers can pass a margin round a
 /// crop without bounds arithmetic.
 pub fn crop(img: &RgbaImage, x: u32, y: u32, width: u32, height: u32) -> RgbaImage {
+    // Nothing can be cropped out of an empty image, so return it as it is.
+    if img.width() == 0 || img.height() == 0 {
+        return img.clone();
+    }
     let x = x.min(img.width());
     let y = y.min(img.height());
     let width = width.min(img.width() - x).max(1);
@@ -341,5 +349,18 @@ mod tests {
         let img = RgbaImage::from_pixel(32, 32, Rgba([198, 198, 198, 255]));
         let figure = frame_figure(&img, 0.06);
         assert!(figure.width() >= 1 && figure.height() >= 1);
+    }
+
+    #[test]
+    fn trimming_a_zero_sized_capture_stays_non_degenerate() {
+        let img = RgbaImage::new(0, 0);
+        assert_eq!(trim_to_content(&img, 0).dimensions(), (1, 1));
+    }
+
+    #[test]
+    fn cropping_an_empty_image_keeps_its_size() {
+        // No rectangle fits an empty image, so the honest result is the empty image.
+        let img = RgbaImage::new(0, 8);
+        assert_eq!(crop(&img, 0, 0, 5, 5).dimensions(), (0, 8));
     }
 }
