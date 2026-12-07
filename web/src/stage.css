@@ -243,8 +243,8 @@
 
 /* Output ------------------------------------------------------------------------ */
 
-/* Three outputs share one panel: the drug infobox, the chembox and the upload text.
-   The panel scrolls, and each block keeps its own short scroll for a long template. */
+/* Three outputs share one panel. The panel and the workspace scroll; a code box grows
+   with its template, so the wheel never gets trapped in a nested scroller. */
 .output {
   display: block;
   padding: 0;
@@ -269,7 +269,8 @@
   padding: 12px 14px 14px;
 }
 
-.output-block + .output-block {
+/* A hidden block must not leave its separator on the next visible one. */
+.output-block:not([hidden]) + .output-block:not([hidden]) {
   margin-top: 12px;
   border-top: 1px solid var(--line);
 }
@@ -402,10 +403,8 @@
 }
 
 .wikitext {
-  max-height: 220px;
   margin: 0;
   padding: 12px;
-  overflow: auto;
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--code);

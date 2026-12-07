@@ -527,8 +527,7 @@ const isProtein = await evaluate(
   "document.getElementById('block-drugbox').hidden === true",
 );
 
-// 3. Every output must produce markup. All three sit together, with the upload
-//    description below the two infoboxes.
+// 3. Every output must produce markup, in panel order: links, infoboxes, upload.
 const blocks = isProtein ? ["commons"] : ["drugbox", "chembox", "commons"];
 for (const name of blocks) {
   const text = await evaluate(
@@ -546,12 +545,12 @@ if (!isProtein) {
   const order = JSON.parse(
     await evaluate(
       session,
-      `JSON.stringify(['drugbox', 'chembox', 'commons'].map(
+      `JSON.stringify(['links', 'drugbox', 'chembox', 'commons'].map(
          (name) => document.getElementById('block-' + name).getBoundingClientRect().top,
        ))`,
     ),
   );
-  if (!(order[0] < order[1] && order[1] < order[2])) {
+  if (!(order[0] < order[1] && order[1] < order[2] && order[2] < order[3])) {
     failures.push(`the output blocks are out of order: ${order.join(", ")}`);
   }
 }
@@ -1156,27 +1155,36 @@ if (isProtein) {
   if (zoomState.buttonShown !== true) failures.push("Reset view is hidden in the 2D view");
   console.log(`2d zoom: ${JSON.stringify(zoomState)}`);
 
-  // A wheel over a code box at its end must continue into the workspace, not stop there.
+  // A wheel over a code box must scroll the workspace: the box is not a nested scroller.
   const chain = JSON.parse(
     await evaluate(
       session,
       `(() => {
          const workspace = document.querySelector('.workspace');
          const box = document.getElementById('wikitext-drugbox');
-         workspace.scrollTop += box.getBoundingClientRect().top -
-           workspace.getBoundingClientRect().top - 80;
-         box.scrollTop = box.scrollHeight;
+         const top = box.getBoundingClientRect().top - workspace.getBoundingClientRect().top;
+         const max = workspace.scrollHeight - workspace.clientHeight;
+         // Put the box near the top and leave room below, so the wheel can move.
+         workspace.scrollTop = Math.max(0, Math.min(workspace.scrollTop + top - 40, max - 160));
          const rect = box.getBoundingClientRect();
+         const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
          return JSON.stringify({
            before: workspace.scrollTop,
-           boxOverflow: box.scrollHeight > box.clientHeight,
+           room: max - workspace.scrollTop,
+           boxOverflow: box.scrollHeight - box.clientHeight,
+           inView: rect.top + rect.height / 2 >= 0 &&
+             rect.top + rect.height / 2 <= window.innerHeight,
+           hit: hit === null ? '' : (hit.closest('[id]')?.id || hit.className),
            x: rect.left + rect.width / 2,
            y: rect.top + rect.height / 2,
          });
        })()`,
     ),
   );
-  if (chain.boxOverflow === true) {
+  if (chain.boxOverflow !== 0) {
+    failures.push(`the code box is a nested scroller: ${chain.boxOverflow} px`);
+  }
+  if (chain.room > 0 && chain.inView && chain.hit === "wikitext-drugbox") {
     await send(
       "Input.dispatchMouseEvent",
       { type: "mouseWheel", x: chain.x, y: chain.y, deltaX: 0, deltaY: 240 },
@@ -1187,9 +1195,9 @@ if (isProtein) {
     if (!(after > chain.before)) {
       failures.push(`the wheel stops at the code box: workspace ${chain.before} -> ${after}`);
     }
-    console.log(`scroll chain: ${chain.before} -> ${after}`);
+    console.log(`scroll chain: ${chain.before} -> ${after} (${JSON.stringify(chain)})`);
   } else {
-    console.log("scroll chain: skipped (the drugbox fits)");
+    console.log(`scroll chain: skipped (${JSON.stringify(chain)})`);
   }
 
   // Turn ACS off, so the colour, label and preset checks below exercise the custom panel.
