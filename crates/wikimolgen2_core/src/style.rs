@@ -173,6 +173,22 @@ impl Default for Appearance {
     }
 }
 
+impl Appearance {
+    /// Defaults for a protein cartoon: patinae's own secondary-structure inks.
+    ///
+    /// [`Appearance::default`] is the WikiMolGen small-molecule preset, so a protein
+    /// overrides only the three cartoon inks and keeps the shared light and finish.
+    pub fn protein_default() -> Self {
+        Self {
+            // patinae's `ss_helix`, `ss_sheet` and `ss_loop` named colours.
+            helix_color: "#f472b6".to_string(),
+            sheet_color: "#fde68a".to_string(),
+            loop_color: "#8e8e98".to_string(),
+            ..Self::default()
+        }
+    }
+}
+
 /// One named look: geometry, colouring, and the appearance applied with it.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Look {
@@ -276,7 +292,7 @@ impl Look {
                 // The renderer's depth cue stays on with no fog; the first frame skips a reload.
                 depth_cue: true,
                 fog: 0.0,
-                ..Appearance::default()
+                ..Appearance::protein_default()
             }),
             Look {
                 color_mode: ColorMode::SecStruct,
@@ -297,7 +313,7 @@ impl Look {
                 shininess: 20.0,
                 depth_cue: true,
                 fog: 0.0,
-                ..Appearance::default()
+                ..Appearance::protein_default()
             }),
             Look {
                 color_mode: ColorMode::SecStruct,
@@ -312,7 +328,7 @@ impl Look {
                 // The renderer's depth cue stays on with no fog; the first frame skips a reload.
                 depth_cue: true,
                 fog: 0.0,
-                ..Appearance::default()
+                ..Appearance::protein_default()
             }),
             Look {
                 color_mode: ColorMode::Chain,
@@ -326,7 +342,7 @@ impl Look {
                 shininess: 40.0,
                 depth_cue: true,
                 fog: 0.0,
-                ..Appearance::default()
+                ..Appearance::protein_default()
             }),
         ]
     }
@@ -397,12 +413,24 @@ mod tests {
     }
 
     #[test]
-    fn the_secondary_structure_inks_are_the_wikimolgen_ones() {
-        // Blue helix and yellow sheet are what a wikimolgen protein figure shows.
+    fn the_small_molecule_default_keeps_the_wikimolgen_inks() {
+        // The ball-and-stick preset is unchanged; only a protein overrides these inks.
         let appearance = Appearance::default();
         assert_eq!(appearance.helix_color, "#3399ff");
         assert_eq!(appearance.sheet_color, "#ffcc00");
         assert_eq!(appearance.loop_color, "#99aabb");
+    }
+
+    #[test]
+    fn the_protein_default_uses_patinaes_secondary_structure_inks() {
+        // These are patinae's `ss_helix`, `ss_sheet` and `ss_loop` named colours.
+        let appearance = Appearance::protein_default();
+        assert_eq!(appearance.helix_color, "#f472b6");
+        assert_eq!(appearance.sheet_color, "#fde68a");
+        assert_eq!(appearance.loop_color, "#8e8e98");
+        // The light and finish stay shared with the small-molecule preset.
+        assert_eq!(appearance.background, Appearance::default().background);
+        assert_eq!(appearance.ambient, Appearance::default().ambient);
     }
 
     #[test]
@@ -469,6 +497,8 @@ mod tests {
         assert_eq!(trans.appearance.sheet_color, "#F5A9B8");
         assert_eq!(trans.appearance.loop_color, "#FFFFFF");
         assert!(trans.appearance.silhouettes, "the white loops need an outline");
+        let cartoon = looks.iter().find(|look| look.id == "cartoon").expect("cartoon look");
+        assert_eq!(cartoon.appearance.helix_color, "#f472b6");
     }
 
     #[test]

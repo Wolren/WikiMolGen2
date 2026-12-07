@@ -473,18 +473,10 @@ export class Renderer {
     await this.applyProteinOptions();
   }
 
-  /** Show or hide the ligand and the waters, label the ligand, and shape the cartoon. */
+  /** Show or hide the ligand and the waters, and label the ligand. */
   private async applyProteinOptions(): Promise<void> {
     const options = this.proteinOptions;
     if (options === null) return;
-    await this.once(
-      "cartoon_fancy_helices",
-      `set cartoon_fancy_helices, ${options.fancyHelices ? 1 : 0}`,
-    );
-    await this.once(
-      "cartoon_flat_sheets",
-      `set cartoon_flat_sheets, ${options.flatSheets ? 1 : 0}`,
-    );
     // An empty selection is not an error in patinae, but it logs "0 atoms" as one.
     if (this.count("organic") > 0) {
       await this.run(options.ligand ? "show sticks, organic" : "hide organic");

@@ -2,7 +2,9 @@
  * What a protein cartoon shows beside the ribbon.
  *
  * The choices survive a reload. They are renderer commands, not markup: nothing here
- * reaches the wikitext.
+ * reaches the wikitext. Only switches patinae can honour live here: it has no
+ * `cartoon_fancy_helices` or `cartoon_flat_sheets` setting, so the cartoon shape is
+ * the renderer's own default.
  */
 
 const STORAGE_KEY = "wikimolgen2.protein";
@@ -15,19 +17,13 @@ export interface ProteinOptions {
   water: boolean;
   /** Label the ligand residues. */
   residueLabels: boolean;
-  /** Draw helices as ribbons with their grooves. */
-  fancyHelices: boolean;
-  /** Draw sheets as flat arrows. */
-  flatSheets: boolean;
 }
 
-/** The v1 defaults: a plain cartoon, with the shaped ribbon. */
+/** The app defaults: a plain cartoon with nothing beside it. */
 export const DEFAULT_PROTEIN_OPTIONS: ProteinOptions = {
   ligand: false,
   water: false,
   residueLabels: false,
-  fancyHelices: true,
-  flatSheets: true,
 };
 
 export function loadProteinOptions(): ProteinOptions {
@@ -63,7 +59,5 @@ export function parseProteinOptions(raw: string | null): ProteinOptions {
     ligand: on("ligand"),
     water: on("water"),
     residueLabels: on("residueLabels"),
-    fancyHelices: on("fancyHelices"),
-    flatSheets: on("flatSheets"),
   };
 }

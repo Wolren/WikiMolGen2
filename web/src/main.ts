@@ -139,8 +139,6 @@ function syncProteinControls(): void {
   dom.proteinLigand.checked = options.ligand;
   dom.proteinWater.checked = options.water;
   dom.proteinLabels.checked = options.residueLabels;
-  dom.proteinFancyHelices.checked = options.fancyHelices;
-  dom.proteinFlatSheets.checked = options.flatSheets;
 }
 
 /** Push the protein switches to the viewer, when a protein owns the stage. */
@@ -156,20 +154,12 @@ function readProteinControls(): void {
     ligand: dom.proteinLigand.checked,
     water: dom.proteinWater.checked,
     residueLabels: dom.proteinLabels.checked,
-    fancyHelices: dom.proteinFancyHelices.checked,
-    flatSheets: dom.proteinFlatSheets.checked,
   };
   saveProteinOptions(state.proteinOptions);
   applyProteinOptions();
 }
 
-for (const input of [
-  dom.proteinLigand,
-  dom.proteinWater,
-  dom.proteinLabels,
-  dom.proteinFancyHelices,
-  dom.proteinFlatSheets,
-]) {
+for (const input of [dom.proteinLigand, dom.proteinWater, dom.proteinLabels]) {
   input.addEventListener("change", readProteinControls);
 }
 syncProteinControls();

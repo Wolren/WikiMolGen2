@@ -1989,12 +1989,9 @@ const resetAll = JSON.parse(
        name.value = 'Reset me';
        name.dispatchEvent(new Event('input', { bubbles: true }));
        name.blur();
-       const fancy = document.getElementById('protein-fancy-helices');
-       fancy.checked = false;
-       fancy.dispatchEvent(new Event('change', { bubbles: true }));
-       const flat = document.getElementById('protein-flat-sheets');
-       flat.checked = false;
-       flat.dispatchEvent(new Event('change', { bubbles: true }));
+       const ligand = document.getElementById('protein-ligand');
+       ligand.checked = true;
+       ligand.dispatchEvent(new Event('change', { bubbles: true }));
        document.getElementById('reset-all-open').click();
        const asked = document.getElementById('reset-all-confirm').hidden === false;
        document.getElementById('reset-all-yes').click();
@@ -2007,8 +2004,7 @@ const resetAll = JSON.parse(
          name: document.getElementById('file-name').value,
          note: document.getElementById('settings-preset-note').textContent,
          confirmHidden: document.getElementById('reset-all-confirm').hidden,
-         fancy: document.getElementById('protein-fancy-helices').checked,
-         flat: document.getElementById('protein-flat-sheets').checked,
+         ligand: document.getElementById('protein-ligand').checked,
        });
      })()`,
   ),
@@ -2026,8 +2022,8 @@ if (resetAll.note !== "All settings reset.") {
   failures.push(`the full reset note reads ${resetAll.note}`);
 }
 if (resetAll.confirmHidden !== true) failures.push("the full reset confirm stays open");
-if (resetAll.fancy !== true || resetAll.flat !== true) {
-  failures.push(`the full reset leaves the cartoon shape ${resetAll.fancy}/${resetAll.flat}`);
+if (resetAll.ligand !== false) {
+  failures.push(`the full reset leaves the protein switches ${resetAll.ligand}`);
 }
 
 // A 2D screenshot leaves the canvas hidden; the full-screen check needs the 3D stage.
