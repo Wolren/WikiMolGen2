@@ -2543,6 +2543,21 @@ const deleted = await poll(async () => {
 if (deleted === null) failures.push("deleting a custom theme does not remove it");
 await evaluate(session, "document.getElementById('theme-done').click(), true");
 
+// The page itself never scrolls: the two panels own their scrollbars.
+const pageScroll = JSON.parse(
+  await evaluate(
+    session,
+    `JSON.stringify({
+       doc: document.documentElement.scrollHeight - document.documentElement.clientHeight,
+       body: document.body.scrollHeight - document.body.clientHeight,
+     })`,
+  ),
+);
+if (pageScroll.doc > 0 || pageScroll.body > 0) {
+  failures.push(`the page can scroll into dead space: ${JSON.stringify(pageScroll)}`);
+}
+console.log(`page scroll: ${JSON.stringify(pageScroll)}`);
+
 if (consoleErrors.length > 0) {
   console.log(`console errors: ${consoleErrors.length}`);
   for (const error of consoleErrors.slice(0, 10)) console.log(`  ${error}`);
