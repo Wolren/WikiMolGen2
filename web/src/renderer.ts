@@ -490,7 +490,7 @@ export class Renderer {
     if (options === null) return;
     // An empty selection is not an error in patinae, but it logs "0 atoms" as one.
     if (this.count("organic") > 0) {
-      await this.run(options.ligand ? "show sticks, organic" : "hide organic");
+      await this.run(options.ligand ? "show sticks, organic" : "hide sticks, organic");
       if (options.residueLabels) {
         await this.run("label organic, resn");
       } else {
@@ -498,7 +498,7 @@ export class Renderer {
       }
     }
     if (this.count("resn HOH") > 0) {
-      await this.run(options.water ? "show sticks, resn HOH" : "hide resn HOH");
+      await this.run(options.water ? "show sticks, resn HOH" : "hide sticks, resn HOH");
     }
   }
 
