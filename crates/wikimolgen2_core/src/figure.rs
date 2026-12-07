@@ -46,28 +46,64 @@ pub struct ScaleBarSpec {
     pub angstrom_per_pixel: f32,
 }
 
+/// The most pixels one composed figure may hold, so an extreme aspect cannot exhaust memory.
+const MAX_FIGURE_PIXELS: u64 = 60_000_000;
+
+/// The resolved geometry of one composed figure.
+#[derive(Debug, Clone, Copy)]
+struct FigureLayout {
+    width: u32,
+    height: u32,
+    margin: u32,
+    content_width: u32,
+    content_height: u32,
+    x: u32,
+}
+
+/// Fit the content into the requested width and the pixel budget, keeping its aspect.
+///
+/// The width is exact, as the figure promises. A content shape that would exceed the
+/// budget is scaled down and centred instead, so it is never squashed or clipped.
+fn fit_figure(source_width: u32, source_height: u32, spec: &FigureSpec) -> FigureLayout {
+    let width = spec.width.clamp(200, 8192);
+    let margin = (width as f32 * spec.margin.clamp(0.02, 0.2)).round() as u32;
+    let inner = width.saturating_sub(2 * margin).max(1);
+    let budget_height = (MAX_FIGURE_PIXELS / u64::from(width)).max(1) as u32;
+    let available = budget_height.saturating_sub(2 * margin).max(1);
+
+    let by_width = f64::from(inner) / f64::from(source_width.max(1));
+    let by_height = f64::from(available) / f64::from(source_height.max(1));
+    let scale = by_width.min(by_height);
+    let content_width =
+        ((f64::from(source_width) * scale).round() as u32).max(1).min(inner);
+    let content_height =
+        ((f64::from(source_height) * scale).round() as u32).max(1).min(available);
+    FigureLayout {
+        width,
+        height: content_height + 2 * margin,
+        margin,
+        content_width,
+        content_height,
+        x: margin + (inner - content_width) / 2,
+    }
+}
+
 /// Compose a figure at the exact requested width.
 ///
 /// The content is scaled to `width - 2 * margin_px`, so the horizontal margin is exact
 /// and no atom can leave the canvas. The resulting height is content-driven.
 pub fn compose_figure(rendered: &RgbaImage, spec: &FigureSpec) -> RgbaImage {
     let content = trim_to_content(rendered, 6);
-    let width = spec.width.clamp(200, 8000);
-    let margin = (width as f32 * spec.margin.clamp(0.02, 0.2)).round() as u32;
-    let inner = width.saturating_sub(2 * margin).max(1);
+    let layout = fit_figure(content.width(), content.height(), spec);
 
-    let scale = inner as f32 / content.width().max(1) as f32;
-    let content_height = ((content.height() as f32 * scale).round() as u32).max(1);
-    let height = content_height + 2 * margin;
-
-    let mut out = background(width, height, spec);
-    let scaled = resize(&content, inner, content_height);
-    image::imageops::overlay(&mut out, &scaled, i64::from(margin), i64::from(margin));
+    let mut out = background(layout.width, layout.height, spec);
+    let scaled = resize(&content, layout.content_width, layout.content_height);
+    image::imageops::overlay(&mut out, &scaled, i64::from(layout.x), i64::from(layout.margin));
 
     if let Some(bar) = spec.scale_bar {
-        // One rendered pixel becomes `inner / content.width()` final pixels.
-        let correction = content.width() as f32 / inner as f32;
-        draw_scale_bar(&mut out, spec, margin, bar.angstrom_per_pixel * correction);
+        // One rendered pixel becomes `content_width / rendered width` final pixels.
+        let correction = content.width() as f32 / layout.content_width as f32;
+        draw_scale_bar(&mut out, spec, layout.margin, bar.angstrom_per_pixel * correction);
     }
     out
 }
@@ -393,5 +429,24 @@ mod tests {
         let figure = compose_figure(&img, &FigureSpec { width: 800, margin: 0.06, ..FigureSpec::default() });
         assert_eq!(figure.width(), 800);
         assert!(figure.height() >= 2);
+    }
+
+    #[test]
+    fn the_requested_maximum_width_is_kept() {
+        // The page offers 8192; a smaller clamp here would silently shrink the figure.
+        let spec = FigureSpec { width: 8192, margin: 0.06, ..FigureSpec::default() };
+        assert_eq!(fit_figure(200, 150, &spec).width, 8192);
+    }
+
+    #[test]
+    fn an_extreme_tall_capture_stays_inside_the_pixel_budget() {
+        // A 5x900 sliver at 1600 wide would compose to about 405 million pixels uncapped.
+        let spec = FigureSpec { width: 1600, margin: 0.06, ..FigureSpec::default() };
+        let layout = fit_figure(5, 900, &spec);
+        assert_eq!(layout.width, 1600);
+        assert!(u64::from(layout.width) * u64::from(layout.height) <= MAX_FIGURE_PIXELS);
+        // The shape is preserved instead of squashed.
+        let aspect = f64::from(layout.content_width) / f64::from(layout.content_height);
+        assert!((aspect - 5.0 / 900.0).abs() < 0.01, "aspect {aspect}");
     }
 }

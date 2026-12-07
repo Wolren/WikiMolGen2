@@ -41,6 +41,18 @@ let savedPresets = loadSavedPresets();
 /** Whether the inline name field creates a preset or renames one. */
 let naming: "new" | "rename" | null = null;
 
+/** Palette inks by scheme and element; a slider drag resolves them on every frame. */
+const schemeInkCache = new Map<string, string>();
+
+function schemeInk(scheme: string, element: string): string {
+  const key = `${scheme}:${element}`;
+  const hit = schemeInkCache.get(key);
+  if (hit !== undefined) return hit;
+  const ink = schemeColor(scheme, element);
+  schemeInkCache.set(key, ink);
+  return ink;
+}
+
 /**
  * The look with element inks resolved for the current structure.
  *
@@ -62,7 +74,7 @@ export function appliedLook(): Look | null {
     (element) =>
       overrides.find((entry) => entry.element === element) ?? {
         element,
-        color: schemeColor(look.appearance.scheme, element),
+        color: schemeInk(look.appearance.scheme, element),
       },
   );
   return { ...look, appearance: { ...look.appearance, element_colors: inks } };
@@ -467,7 +479,7 @@ function renderElementColors(): void {
       const override = look.appearance.element_colors.find((entry) => entry.element === element);
       const input = document.createElement("input");
       input.type = "color";
-      input.value = override?.color ?? schemeColor(look.appearance.scheme, element);
+      input.value = override?.color ?? schemeInk(look.appearance.scheme, element);
       input.disabled = !byElement;
       input.setAttribute("aria-label", `${element} colour`);
       input.addEventListener("input", () => setElementColor(element, input.value));

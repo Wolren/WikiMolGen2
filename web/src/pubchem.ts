@@ -223,7 +223,15 @@ async function fetchProperties(identifier: string): Promise<Record<string, unkno
     return request(`${PUG}/compound/cid/${asSmiles}/property/${PROPERTIES}/JSON`);
   }
 
-  const byName = await requestOrNull(`${PUG}/compound/name/${encodeURIComponent(identifier)}/property/${PROPERTIES}/JSON`);
+  let byName: Record<string, unknown> | null;
+  try {
+    byName = await requestOrNull(
+      `${PUG}/compound/name/${encodeURIComponent(identifier)}/property/${PROPERTIES}/JSON`,
+      true,
+    );
+  } catch (error) {
+    throw lookupError(error);
+  }
   if (byName !== null) {
     const row = propertiesRow(byName);
     if (row === null) throw new LookupError("PubChem returned an unexpected response.");
@@ -266,6 +274,22 @@ async function fetchSynonyms(cid: number): Promise<string[]> {
   return synonyms.filter((entry) => entry.trim().length > 0).slice(0, 12);
 }
 
+/** Turn a transport failure into the sentence the status line shows. */
+function lookupError(error: unknown): Error {
+  if (error instanceof NetworkError) {
+    return new LookupError(
+      error.timeout
+        ? `PubChem did not answer within ${REQUEST_TIMEOUT_MS / 1000} s. Check the connection and try again.`
+        : `Could not reach PubChem (${error.message}).`,
+    );
+  }
+  if (error instanceof HttpError) {
+    const detail = error.message.replace(/^HTTP \d+: ?/, "");
+    return new LookupError(`PubChem request failed (${error.status}). ${detail}`);
+  }
+  return error instanceof Error ? error : new Error(String(error));
+}
+
 async function request(path: string): Promise<Record<string, unknown>> {
   let json: Record<string, unknown>;
   try {
@@ -275,32 +299,27 @@ async function request(path: string): Promise<Record<string, unknown>> {
       cacheMs: RECORD_CACHE_MS,
     });
   } catch (error) {
-    if (error instanceof NetworkError) {
-      throw new LookupError(
-        error.timeout
-          ? `PubChem did not answer within ${REQUEST_TIMEOUT_MS / 1000} s. Check the connection and try again.`
-          : `Could not reach PubChem (${error.message}).`,
-      );
-    }
-    if (error instanceof HttpError) {
-      const detail = error.message.replace(/^HTTP \d+: ?/, "");
-      throw new LookupError(`PubChem request failed (${error.status}). ${detail}`);
-    }
-    throw error;
+    throw lookupError(error);
   }
   const properties = propertiesRow(json);
   if (properties === null) throw new LookupError("PubChem returned an unexpected response.");
   return properties;
 }
 
-async function requestOrNull(path: string): Promise<Record<string, unknown> | null> {
+/** A request whose absence is normal, such as a missing synonym list. */
+async function requestOrNull(
+  path: string,
+  strict = false,
+): Promise<Record<string, unknown> | null> {
   try {
     return await requestJson<Record<string, unknown>>(path, {
       timeoutMs: REQUEST_TIMEOUT_MS,
       retries: 0,
       cacheMs: RECORD_CACHE_MS,
     });
-  } catch {
+  } catch (error) {
+    // A strict caller only treats a 404 as "absent"; a timeout is not an answer.
+    if (strict && !(error instanceof HttpError && error.status === 404)) throw error;
     // A bonus field that timed out is simply absent, like one PubChem does not know.
     return null;
   }

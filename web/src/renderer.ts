@@ -338,7 +338,13 @@ export class Renderer {
   /** Theme tint for the live stage; the export keeps its own background. */
   private stageTint: string | null = null;
 
-  private constructor(private readonly viewer: PatinaeViewer) {}
+  /** The newest export; an older one must not restore the background under it. */
+  private exportToken = 0;
+
+  private constructor(
+    private readonly viewer: PatinaeViewer,
+    private readonly host: HTMLElement,
+  ) {}
 
   /** Start patinae on `container`, or explain why it could not. */
   static async create(container: HTMLElement): Promise<Renderer> {
@@ -369,7 +375,7 @@ export class Renderer {
       throw new RendererUnavailable(`The 3D viewer did not start (${String(error)}).`);
     }
 
-    const renderer = new Renderer(viewer);
+    const renderer = new Renderer(viewer, container);
     // House style for a Wikipedia figure: opaque white, element colours, perspective.
     await renderer.run("set opaque_background, 1");
     await renderer.run("bg_color white");
@@ -741,11 +747,13 @@ export class Renderer {
     transparent: boolean;
     background: string;
   }): Promise<Blob> {
-    // The live stage is painted with the theme tint. The export uses the figure's own
-    // background, so swap it in for the render and restore the tint afterwards.
+    // The live stage shows the theme tint; the export swaps in its own background.
+    const token = ++this.exportToken;
     const stage = this.stageTint;
-    await this.setBackgroundHex(options.transparent ? "#000000" : options.background);
+    // A transparent export paints the shared background black, so hide the canvas.
+    this.host.style.visibility = "hidden";
     try {
+      await this.setBackgroundHex(options.transparent ? "#000000" : options.background);
       // A build task may still be finishing; a couple of frames is what makes the
       // difference between the new scene and the previous one in the image.
       await frames(SETTLE_FRAMES);
@@ -755,9 +763,13 @@ export class Renderer {
         transparent: options.transparent,
       });
     } finally {
-      if (stage !== null) {
-        this.stageTint = null;
-        this.setStageTint(stage);
+      // A retry that started meanwhile owns the background and the canvas now.
+      if (token === this.exportToken) {
+        this.host.style.visibility = "";
+        if (stage !== null) {
+          this.stageTint = null;
+          this.setStageTint(stage);
+        }
       }
     }
   }

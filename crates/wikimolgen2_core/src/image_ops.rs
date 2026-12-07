@@ -137,13 +137,22 @@ pub fn frame_figure_with(img: &RgbaImage, margin: f32, fill: [u8; 4]) -> RgbaIma
 /// alpha would let the transparent pixels' colour (black) bleed into every edge, which
 /// shows up as a dark fringe on a transparent figure.
 pub fn resize(img: &RgbaImage, width: u32, height: u32) -> RgbaImage {
-    let mut premultiplied = img.clone();
-    for pixel in premultiplied.pixels_mut() {
+    // Build the premultiplied buffer directly: a clone would copy every byte first.
+    let mut raw = Vec::with_capacity(img.as_raw().len());
+    for pixel in img.pixels() {
         let alpha = u32::from(pixel.0[3]);
-        for channel in 0..3 {
-            pixel.0[channel] = ((u32::from(pixel.0[channel]) * alpha) / 255) as u8;
-        }
+        raw.extend_from_slice(&[
+            ((u32::from(pixel.0[0]) * alpha) / 255) as u8,
+            ((u32::from(pixel.0[1]) * alpha) / 255) as u8,
+            ((u32::from(pixel.0[2]) * alpha) / 255) as u8,
+            pixel.0[3],
+        ]);
     }
+    let premultiplied = match RgbaImage::from_raw(img.width(), img.height(), raw) {
+        Some(image) => image,
+        // Unreachable: the buffer holds exactly four bytes per pixel.
+        None => img.clone(),
+    };
 
     let mut out = image::imageops::resize(
         &premultiplied,
