@@ -420,7 +420,6 @@ body {
 .panel {
   min-height: 0;
   overflow-y: auto;
-  overscroll-behavior: contain;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius);

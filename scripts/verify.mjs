@@ -1156,6 +1156,42 @@ if (isProtein) {
   if (zoomState.buttonShown !== true) failures.push("Reset view is hidden in the 2D view");
   console.log(`2d zoom: ${JSON.stringify(zoomState)}`);
 
+  // A wheel over a code box at its end must continue into the workspace, not stop there.
+  const chain = JSON.parse(
+    await evaluate(
+      session,
+      `(() => {
+         const workspace = document.querySelector('.workspace');
+         const box = document.getElementById('wikitext-drugbox');
+         workspace.scrollTop += box.getBoundingClientRect().top -
+           workspace.getBoundingClientRect().top - 80;
+         box.scrollTop = box.scrollHeight;
+         const rect = box.getBoundingClientRect();
+         return JSON.stringify({
+           before: workspace.scrollTop,
+           boxOverflow: box.scrollHeight > box.clientHeight,
+           x: rect.left + rect.width / 2,
+           y: rect.top + rect.height / 2,
+         });
+       })()`,
+    ),
+  );
+  if (chain.boxOverflow === true) {
+    await send(
+      "Input.dispatchMouseEvent",
+      { type: "mouseWheel", x: chain.x, y: chain.y, deltaX: 0, deltaY: 240 },
+      session,
+    );
+    await new Promise((done) => setTimeout(done, 300));
+    const after = await evaluate(session, "document.querySelector('.workspace').scrollTop");
+    if (!(after > chain.before)) {
+      failures.push(`the wheel stops at the code box: workspace ${chain.before} -> ${after}`);
+    }
+    console.log(`scroll chain: ${chain.before} -> ${after}`);
+  } else {
+    console.log("scroll chain: skipped (the drugbox fits)");
+  }
+
   // Turn ACS off, so the colour, label and preset checks below exercise the custom panel.
   const carbonInk = await evaluate(
     session,
