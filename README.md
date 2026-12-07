@@ -13,7 +13,7 @@ Molecule figures for Wikipedia, rendered in the browser.
 
 ![WikiMolGen 2 showing aspirin, the export toolbar and the Commons markup below](docs/screenshot.png)
 
-![The WikiMolGen 2 page and its appearance settings, then doxorubicin turning and a zoom into the 4CR2 proteasome cartoon](docs/promo.gif)
+![The WikiMolGen 2 page, doxorubicin turning, a zoom into the 4CR2 proteasome cartoon, then the appearance settings](docs/promo.gif)
 
 [Watch the promo as MP4](docs/promo.mp4)
 
