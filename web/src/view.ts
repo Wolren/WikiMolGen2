@@ -18,6 +18,7 @@ import {
   setDepictionAvailable,
   showDepiction,
 } from "./depiction.js";
+import { resetDepictionZoom } from "./depiction-zoom.js";
 import { applyOrientation } from "./orientation.js";
 import { refreshOutput } from "./output.js";
 
@@ -147,6 +148,8 @@ export function applyMode(): void {
   // The colour section holds the drawing panel in 2D, so its name follows the mode.
   dom.colourHeading.textContent = twoDimensional ? "Drawing" : "Colour";
   setDepictionAvailable(twoDimensional);
+  // The reset only acts on the drawing, so it follows the 2D stage.
+  dom.depictionReset.hidden = !twoDimensional;
   dom.appearanceSection.hidden = !threeDimensional;
   dom.viewSection.hidden = !threeDimensional;
 
@@ -157,7 +160,7 @@ export function applyMode(): void {
       const acs = state.depiction.engine === "rdkit" && state.depictionSettings.acs1996;
       const ink = !acs && state.depictionSettings.monochrome ? ", black and white" : "";
       const style = acs ? "ACS 1996" : state.depiction.engine === "rdkit" ? "RDKit" : "Vector";
-      dom.stageNote.textContent = `${style} skeletal drawing${ink} · scroll to zoom, drag to pan`;
+      dom.stageNote.textContent = `${style} skeletal drawing${ink} · scroll to zoom, drag to pan, double-click to reset`;
     } else {
       clearDepiction(dom.depiction);
       dom.depiction.textContent = "Load a compound to see its 2D drawing.";
@@ -186,6 +189,7 @@ export function applyMode(): void {
 
 dom.mode3d.addEventListener("click", () => setMode("3d"));
 dom.mode2d.addEventListener("click", () => setMode("2d"));
+dom.depictionReset.addEventListener("click", () => resetDepictionZoom());
 
 dom.projection.addEventListener("change", () => {
   void state.viewer?.setProjection(dom.projection.value);

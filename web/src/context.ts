@@ -220,6 +220,7 @@ export const dom = {
   mode3d: required<HTMLButtonElement>("mode-3d"),
   mode2d: required<HTMLButtonElement>("mode-2d"),
   stageNote: required<HTMLElement>("stage-note"),
+  depictionReset: required<HTMLButtonElement>("depiction-reset"),
   stageMessage: required<HTMLDivElement>("stage-message"),
   stageText: required<HTMLParagraphElement>("stage-text"),
   fullscreen: required<HTMLButtonElement>("fullscreen"),

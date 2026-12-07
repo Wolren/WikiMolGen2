@@ -78,8 +78,9 @@
   white-space: nowrap;
 }
 
-/* Full screen sits between the note and the download: same height, lighter weight. */
-.stage-bar #fullscreen {
+/* Full screen and the 2D reset sit between the note and the download: lighter weight. */
+.stage-bar #fullscreen,
+.stage-bar #depiction-reset {
   flex: none;
   margin: 0;
   padding: 6px 10px;

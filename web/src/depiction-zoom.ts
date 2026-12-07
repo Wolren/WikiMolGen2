@@ -150,6 +150,13 @@ export function detachDepictionZoom(): void {
   view = null;
 }
 
+/** Put the whole drawing back in view, the same result as a double-click. */
+export function resetDepictionZoom(): void {
+  if (base === null) return;
+  view = { ...base };
+  apply(currentSvg());
+}
+
 function svgPoint(
   target: SVGSVGElement,
   event: { clientX: number; clientY: number },

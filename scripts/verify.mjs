@@ -1117,30 +1117,43 @@ if (isProtein) {
   if (scaledWidth === null) failures.push("the 8x export scale does not resize the SVG");
   console.log(`2d scale: ${JSON.stringify(scaleState)}`);
 
-  // Wheel zoom and a double-click reset write the viewBox.
+  // Wheel zoom, then the Reset view button and a double-click both write the viewBox.
   const zoomState = JSON.parse(
     await evaluate(
       session,
       `(() => {
          const host = document.getElementById('depiction');
          const svg = host.querySelector('svg');
+         const reset = document.getElementById('depiction-reset');
          const before = svg.getAttribute('viewBox');
          const box = svg.getBoundingClientRect();
-         svg.dispatchEvent(new WheelEvent('wheel', {
+         const wheel = () => svg.dispatchEvent(new WheelEvent('wheel', {
            deltaY: -240,
            clientX: box.left + box.width / 2,
            clientY: box.top + box.height / 2,
            bubbles: true,
            cancelable: true,
          }));
+         wheel();
          const after = svg.getAttribute('viewBox');
+         reset.click();
+         const buttonReset = svg.getAttribute('viewBox');
+         wheel();
          host.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
-         return JSON.stringify({ before, after, reset: svg.getAttribute('viewBox') });
+         return JSON.stringify({
+           before,
+           after,
+           buttonReset,
+           reset: svg.getAttribute('viewBox'),
+           buttonShown: !reset.hidden,
+         });
        })()`,
     ),
   );
   if (zoomState.after === zoomState.before) failures.push("the wheel does not zoom the 2D drawing");
+  if (zoomState.buttonReset !== zoomState.before) failures.push("Reset view does not recenter the 2D drawing");
   if (zoomState.reset !== zoomState.before) failures.push("a double-click does not reset the 2D zoom");
+  if (zoomState.buttonShown !== true) failures.push("Reset view is hidden in the 2D view");
   console.log(`2d zoom: ${JSON.stringify(zoomState)}`);
 
   // Turn ACS off, so the colour, label and preset checks below exercise the custom panel.
