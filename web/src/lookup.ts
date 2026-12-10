@@ -12,8 +12,9 @@ import { cloneLook, describe, dom, setBusy, setStatus, state, type Look } from "
 import { renderLooks } from "./looks.js";
 import { applyOrientation } from "./orientation.js";
 import { refreshOutput } from "./output.js";
+import { detectFormat, slug, structureTitle } from "./local.js";
 import { enrichCompound, loadCompound, LookupError, looksLikeSmiles, NotFoundError } from "./pubchem.js";
-import { ProteinError, loadProtein, pdbIdOf, searchPdbByName } from "./protein.js";
+import { ProteinError, loadProtein, pdbIdOf, searchPdbByName, type ProteinRecord } from "./protein.js";
 import { addRecent, loadRecent, saveRecent, type RecentFigure } from "./recent.js";
 import { applyMode, showMode } from "./view.js";
 
@@ -81,6 +82,13 @@ function revealFigure(): void {
 dom.form.addEventListener("submit", (event) => {
   event.preventDefault();
   void loadFromInput();
+});
+
+dom.structureFile.addEventListener("change", () => {
+  const file = dom.structureFile.files?.[0];
+  // Clearing the value lets the same file be picked again after a failed parse.
+  dom.structureFile.value = "";
+  if (file !== undefined) void loadLocalFile(file);
 });
 
 export async function loadFromInput(): Promise<void> {
@@ -217,8 +225,7 @@ function nextFrames(count: number): Promise<void> {
  * is the interval a user waits for an image, not just for a parse.
  */
 async function loadProteinInput(id: string, token: number): Promise<void> {
-  const viewer = state.viewer;
-  if (viewer === null) {
+  if (state.viewer === null) {
     setStatus("The 3D viewer is not available, so a protein cartoon cannot be drawn.", true);
     return;
   }
@@ -228,44 +235,7 @@ async function loadProteinInput(id: string, token: number): Promise<void> {
   try {
     const record = await loadProtein(id);
     if (token !== loadToken) return;
-    const fetched = performance.now();
-    setBusy(true, `Building ${id}…`);
-    const atoms = await viewer.loadStructure(record.name, record.bytes);
-    await viewer.setProteinOptions(state.proteinOptions);
-    if (token !== loadToken) return;
-    const parsed = performance.now();
-    state.looks = JSON.parse(proteinLooksJson()) as Look[];
-    state.look = state.looks[0] === undefined ? null : cloneLook(state.looks[0]);
-    if (state.look !== null) await viewer.applyLook(state.look);
-    const styled = performance.now();
-    await applyOrientation(viewer);
-    await nextFrames(2);
-    if (token !== loadToken) return;
-    const drawn = performance.now();
-    const seconds = (drawn - started) / 1000;
-    const sequence = viewer.sequenceSummary();
-
-    state.protein = { id, atoms, residues: sequence.residues, chains: sequence.chains, seconds };
-    state.compound = { name: id, synonyms: [id] };
-    state.compoundJson = JSON.stringify(state.compound);
-    state.depictionSource = null;
-    state.depiction = null;
-    state.mode = "3d";
-    dom.mode2d.disabled = true;
-    rememberRecent({ identifier: id, kind: "protein", label: id });
-
-    renderLooks();
-    syncAppearance();
-    applyMode();
-    revealFigure();
-    dom.exportButton.disabled = false;
-    dom.identifier.blur();
-    setStatus(
-      `Loaded ${id}: ${atoms} atoms, ${sequence.residues} residues in ${seconds.toFixed(2)} s ` +
-        `(fetch ${((fetched - started) / 1000).toFixed(2)}, load ${((parsed - fetched) / 1000).toFixed(2)}, ` +
-        `style ${((styled - parsed) / 1000).toFixed(2)}, draw ${((drawn - styled) / 1000).toFixed(2)}).`,
-    );
-    rememberQuery(id);
+    await showProtein(record, id, token, started, true);
   } catch (error) {
     if (token !== loadToken) return;
     if (error instanceof ProteinError) setStatus(error.message, true);
@@ -275,4 +245,135 @@ async function loadProteinInput(id: string, token: number): Promise<void> {
   } finally {
     if (token === loadToken) setBusy(false);
   }
+}
+
+/**
+ * Draw one PDB record on the stage.
+ *
+ * `started` is when the user's action began, so a fetch is included in the reported time.
+ * `remember` is off for a local file: a recent chip reopens an identifier, and a local
+ * file has none.
+ */
+async function showProtein(
+  record: ProteinRecord,
+  label: string,
+  token: number,
+  started: number,
+  remember: boolean,
+): Promise<void> {
+  const viewer = state.viewer;
+  if (viewer === null) return;
+  const fetched = performance.now();
+  setBusy(true, `Building ${label}…`);
+  const atoms = await viewer.loadStructure(record.name, record.bytes);
+  await viewer.setProteinOptions(state.proteinOptions);
+  if (token !== loadToken) return;
+  const parsed = performance.now();
+  state.looks = JSON.parse(proteinLooksJson()) as Look[];
+  state.look = state.looks[0] === undefined ? null : cloneLook(state.looks[0]);
+  if (state.look !== null) await viewer.applyLook(state.look);
+  const styled = performance.now();
+  await applyOrientation(viewer);
+  await nextFrames(2);
+  if (token !== loadToken) return;
+  const drawn = performance.now();
+  const seconds = (drawn - started) / 1000;
+  const sequence = viewer.sequenceSummary();
+
+  state.protein = { id: label, atoms, residues: sequence.residues, chains: sequence.chains, seconds };
+  state.compound = { name: label, synonyms: [label] };
+  state.compoundJson = JSON.stringify(state.compound);
+  state.depictionSource = null;
+  state.depiction = null;
+  state.mode = "3d";
+  dom.mode2d.disabled = true;
+  if (remember) {
+    rememberRecent({ identifier: label, kind: "protein", label });
+    rememberQuery(label);
+  }
+
+  renderLooks();
+  syncAppearance();
+  applyMode();
+  revealFigure();
+  dom.exportButton.disabled = false;
+  dom.identifier.blur();
+  setStatus(
+    `Loaded ${label}: ${atoms} atoms, ${sequence.residues} residues in ${seconds.toFixed(2)} s ` +
+      `(fetch ${((fetched - started) / 1000).toFixed(2)}, load ${((parsed - fetched) / 1000).toFixed(2)}, ` +
+      `style ${((styled - parsed) / 1000).toFixed(2)}, draw ${((drawn - styled) / 1000).toFixed(2)}).`,
+  );
+}
+
+/** Show a structure file the user picked instead of an identifier. */
+async function loadLocalFile(file: File): Promise<void> {
+  const token = ++loadToken;
+  const started = performance.now();
+  try {
+    const text = await file.text();
+    const format = detectFormat(file.name, text);
+    if (format === null) {
+      setStatus(`Could not read ${file.name}: expected a PDB, SDF or MOL file.`, true);
+      return;
+    }
+    const name = structureTitle(text, file.name, format);
+    const bytes = new TextEncoder().encode(text);
+    if (format === "pdb") {
+      if (state.viewer === null) {
+        setStatus("The 3D viewer is not available, so a PDB file cannot be drawn.", true);
+        return;
+      }
+      dom.exportButton.disabled = true;
+      await showProtein({ id: name, name: `${slug(name)}.pdb`, bytes }, name, token, started, false);
+    } else {
+      await showLocalSdf(bytes, name, token);
+    }
+  } catch (error) {
+    if (token !== loadToken) return;
+    setStatus(`Could not open ${file.name}: ${describe(error)}`, true);
+  } finally {
+    if (token === loadToken) setBusy(false);
+  }
+}
+
+/**
+ * Show an SDF from memory.
+ *
+ * The same bytes feed the 3D stage and the 2D drawing, because a local record carries its
+ * own coordinates. There is no PubChem metadata, so the markup has only what the title
+ * line says.
+ */
+async function showLocalSdf(bytes: Uint8Array, name: string, token: number): Promise<void> {
+  const viewer = state.viewer;
+  const wasProtein = state.protein !== null;
+  state.protein = null;
+  state.compound = { name };
+  state.compoundJson = JSON.stringify(state.compound);
+  if (wasProtein) state.looks = JSON.parse(looksJson()) as Look[];
+  if (wasProtein || state.look === null || !state.looks.some((look) => look.id === state.look?.id)) {
+    state.look = state.looks[0] === undefined ? null : cloneLook(state.looks[0]);
+  }
+
+  if (viewer !== null) {
+    setBusy(true, "Drawing…");
+    await viewer.loadStructure(`${slug(name)}.sdf`, bytes);
+    await viewer.setProteinOptions(null);
+    if (token !== loadToken) return;
+    if (state.look !== null) await viewer.applyLook(appliedLook() ?? state.look);
+    if (token !== loadToken) return;
+    await applyOrientation(viewer);
+    if (token !== loadToken) return;
+    dom.exportButton.disabled = false;
+  }
+
+  state.depictionSource = { name: `${slug(name)}.sdf`, bytes };
+  state.depiction = null;
+  dom.mode2d.disabled = false;
+  renderLooks();
+  syncAppearance();
+  refreshOutput();
+  if (state.mode === "2d") await showMode("2d");
+  else applyMode();
+  revealFigure();
+  setStatus(`Loaded ${name} from file.`);
 }

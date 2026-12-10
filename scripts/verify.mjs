@@ -2604,6 +2604,80 @@ const deleted = await poll(async () => {
 if (deleted === null) failures.push("deleting a custom theme does not remove it");
 await evaluate(session, "document.getElementById('theme-done').click(), true");
 
+// 3a6. A local structure file loads with no lookup; the bytes are the whole record.
+// A PDB needs the 3D viewer, so without one the page must say so rather than fail quietly.
+await evaluate(
+  session,
+  `(() => {
+     const pdb = ['MODEL     1', 'ATOM      1  N   TYR A   1      14.086   2.324 -28.438  1.00 57.38           N', 'ENDMDL', 'END', ''].join('\\n');
+     const file = new File([pdb], 'verify-local.pdb', { type: 'chemical/x-pdb' });
+     const input = document.getElementById('structure-file');
+     const transfer = new DataTransfer();
+     transfer.items.add(file);
+     input.files = transfer.files;
+     input.dispatchEvent(new Event('change', { bubbles: true }));
+     return true;
+   })()`,
+);
+const localPdb = await poll(async () => {
+  const status = await evaluate(session, "document.getElementById('export-status').textContent");
+  return typeof status === "string" && status.includes("PDB file") ? status : null;
+}, 10_000);
+if (noGpu && localPdb === null) failures.push("a local PDB without a viewer reports nothing");
+else if (localPdb !== null) console.log(`local pdb: ${localPdb}`);
+
+await evaluate(
+  session,
+  `(() => {
+     const sdf = [
+       'Verify local compound',
+       '  Mrv2311 12102611172D',
+       '',
+       '  6  5  0  0  0  0            999 V2000',
+       '    0.0000    0.0000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0',
+       '    1.2990    0.7500    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0',
+       '    2.5981    0.0000    0.0000 O   0  0  0  0  0  0  0  0  0  0  0  0',
+       '    1.2990    2.2500    0.0000 O   0  0  0  0  0  0  0  0  0  0  0  0',
+       '    0.0000    1.5000    0.0000 N   0  0  0  0  0  0  0  0  0  0  0  0',
+       '    3.8971    0.7500    0.0000 H   0  0  0  0  0  0  0  0  0  0  0  0',
+       '  1  2  1  0',
+       '  2  3  1  0',
+       '  2  4  1  0',
+       '  1  5  1  0',
+       '  3  6  1  0',
+       'M  END',
+       '',
+     ].join('\\n');
+     const file = new File([sdf], 'verify-local.sdf', { type: 'chemical/x-mdl-sdfile' });
+     const input = document.getElementById('structure-file');
+     const transfer = new DataTransfer();
+     transfer.items.add(file);
+     input.files = transfer.files;
+     input.dispatchEvent(new Event('change', { bubbles: true }));
+     return true;
+   })()`,
+);
+const localFile = await poll(async () => {
+  const state = await evaluate(
+    session,
+    `JSON.stringify({
+       status: document.getElementById('export-status').textContent,
+       name: document.getElementById('file-name').value,
+       twoDDisabled: document.getElementById('mode-2d').disabled,
+     })`,
+  );
+  const parsed = JSON.parse(state);
+  return parsed.status.includes("Verify local compound") ? parsed : null;
+}, 10_000);
+if (localFile === null) failures.push("a local SDF file does not load");
+else {
+  if (!localFile.name.includes("Verify_local_compound")) {
+    failures.push(`a local SDF file names the figure ${localFile.name}`);
+  }
+  if (localFile.twoDDisabled) failures.push("a local SDF file disables the 2D view");
+  console.log(`local file: ${JSON.stringify(localFile)}`);
+}
+
 // The page itself never scrolls: the two panels own their scrollbars.
 const pageScroll = JSON.parse(
   await evaluate(

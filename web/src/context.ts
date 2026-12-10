@@ -61,6 +61,7 @@ export type { DepictionSettings } from "./depiction-settings.js";
 export const dom = {
   form: required<HTMLFormElement>("lookup"),
   identifier: required<HTMLInputElement>("identifier"),
+  structureFile: required<HTMLInputElement>("structure-file"),
   loadButton: required<HTMLButtonElement>("load"),
   looks: required<HTMLDivElement>("looks"),
   colorMode: required<HTMLSelectElement>("color-mode"),
