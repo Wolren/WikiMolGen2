@@ -2401,8 +2401,16 @@ const reloaded = await poll(
 if (reloaded !== true) {
   failures.push("the page did not come back after a reload");
 } else {
-  const remembered = await evaluate(session, "document.getElementById('section-appearance').open");
-  console.log(`sections after reload: appearance ${remembered}`);
+  // The shell parses before the stored section state is applied, so poll for it:
+  // a slow boot must not read the state a moment too early.
+  const remembered = await poll(
+    async () =>
+      (await evaluate(session, "document.getElementById('section-appearance')?.open === true"))
+        ? true
+        : null,
+    10_000,
+  );
+  console.log(`sections after reload: appearance ${remembered === true}`);
   if (remembered !== true) failures.push("an opened section is not remembered across a reload");
 }
 
