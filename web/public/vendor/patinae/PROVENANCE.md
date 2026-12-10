@@ -4,41 +4,54 @@ These files are a **build output**, copied here verbatim from the build describe
 Nothing in this directory is edited by hand, to change it, rebuild from source and copy
 again.
 
-The build carries **one local patch**: the live canvas is supersampled. Everything else is
-upstream as built. See [Local patch](#local-patch-live-supersampling) below.
+The build carries **one local patch**: a runtime canvas scale for adaptive supersampling.
+Everything else is upstream as built. See [Local patch](#local-patch-runtime-canvas-scale)
+below.
 
 | | |
 | --- | --- |
-| Upstream | <https://github.com/zmactep/pymol-rs> (formerly PyMOL-RS; "patinae") |
-| Commit | `a52a315618bb1476fb250c2f4e1f26d5a759ab6c` |
+| Upstream | <https://github.com/zmactep/patinae> (formerly PyMOL-RS) |
+| Commit | `e5359c04ab5f7f1f1cf41f7ce0814674639605e4` |
 | Version | 0.5.4 (`web/package.json`) |
 | Licence | BSD-3-Clause, see `LICENSE` in this directory |
-| Built | 2026-11-19 |
+| Built | 2026-12-10 |
 
-## Local patch: live supersampling
+## Antialiasing
 
-**What.** A `renderScale` option that multiplies the canvas backing store on top of
-`window.devicePixelRatio`, in `web/ts/src/core/viewer.ts`: one line in `syncCanvasSize`,
-plus the option plumbed through `api.ts` -> `ViewerCore` and documented in `types.ts`.
-WikiMolGen 2 passes `2`, so the canvas is drawn at twice its CSS size and the browser
-downsamples it at present.
+The web build has **no MSAA**: every pipeline is `sample_count: 1`. Upstream now ships
+**SMAA 1x** as the raster antialiaser (`set raster_antialias, smaa`; `antialias` is a
+deprecated alias for the ray antialiaser and `fxaa_enabled` for the raster one). SMAA is a
+post-process at native resolution, so it costs two full-screen passes rather than extra
+raster work. It applies to the live viewport and to the PNG export, including alpha-only
+edges in transparent exports.
 
-**Why.** The web build has no MSAA, every pipeline is `sample_count: 1`, and antialiases
-with FXAA only: `antialias` merely gates FXAA (2 and 4 render identically), and
-`antialias_shader` / `offscreen_rendering_multiplier` are declared but unused. Measured on
-the live canvas, a silhouette had a 0.23 px edge ramp with visible stair-steps. With the
-canvas supersampled: **0.62 px**, steps gone. Exports are unaffected, they supersample
-again in Rust (`wikimolgen2_core::image_ops::resize`).
+The local supersampling patch below is not a substitute for it: SMAA reconstructs edges it
+can detect, supersampling averages real samples. WikiMolGen 2 runs both, see
+[Local patch](#local-patch-runtime-canvas-scale).
+
+## Local patch: runtime canvas scale
+
+**What.** A `renderScale` field multiplied into the backing store in `syncCanvasSize`
+(`web/ts/src/core/viewer.ts`), and `ViewerCore.setRenderScale(scale)` to change it at
+runtime, forwarded by `PatinaeViewer.setRenderScale` (`api.ts`). The scale is clamped to
+1..4.
+
+**Why.** SMAA covers edges, but a frame that is read, not dragged, also benefits from real
+samples. `web/src/renderer.ts` drops the canvas to 1x while the pointer moves and raises it
+to 2x 250 ms after it stops: an interaction frame pays for SMAA only, and a settled frame
+has SMAA plus the supersampled canvas. The earlier build carried a constructor-only
+`renderScale`, which could not adapt.
 
 **What is deliberately not touched.** Pointer input. `devicePixelRatio` stays the value the
 wasm sees through `configure_interaction` and every `offsetX * dpr` conversion, so panning
-and rotation keep working: measured 15.08% / 10.94% of pixels moved per drag, unchanged in
-kind from 1x. An earlier attempt scaled the input ratio too and killed camera input
-entirely (0%), which is why `syncCanvasSize` is the only place the factor is applied.
+and rotation keep working. An earlier attempt scaled the input ratio too and killed camera
+input entirely, which is why `syncCanvasSize` is the only place the factor is applied.
 
-**Cost.** 4x the pixels in the live viewport (574x825 CSS -> 1148x1651 backing in the app).
-On a small molecule that is well under a frame; for a large assembly, lower `SUPERSAMPLE` in
-`web/src/renderer.ts`.
+**Cost.** 4x the pixels in the live viewport while settled (574x825 CSS -> 1148x1651
+backing in the app), 1x while interacting. Measured on this workstation with a 576-atom
+structure, all three modes held 60 fps, so the cost only matters on weaker hardware or a
+larger canvas.
+
 ## Why vendored instead of a dependency
 
 patinae's `web/` crate declares its own `[workspace]` and depends on the rest of patinae
@@ -55,19 +68,20 @@ upgrading means re-running the build below, which is why the commit is recorded 
 
 ## Rebuild
 
-Requires the workspace toolchain (`scripts/dev-env.ps1`), `wasm32-unknown-unknown` and
-Node 22+. Cargo's TLS is broken on this workstation, so the loopback crates mirror
-(`D:\Projects\tools\crates-mirror\server.mjs`) must be running.
+Requires a Rust toolchain with `wasm32-unknown-unknown`, and Node 22+.
 
 ```powershell
-git clone https://github.com/zmactep/pymol-rs.git <scratch>\patinae
+git clone https://github.com/zmactep/patinae.git <scratch>\patinae
+git -C <scratch>\patinae checkout e5359c04ab5f7f1f1cf41f7ce0814674639605e4
+rustup target add wasm32-unknown-unknown
 cd <scratch>\patinae\web
-npm ci
+npm install
 npm run build          # wasm-pack + vite, writes dist/ and pkg/
 ```
 
-Then copy the three files below from `web/dist/` into this directory, plus the repository
-`LICENSE`:
+Re-apply the local patch in `web/ts/src/core/viewer.ts` and `api.ts` before the last step if
+the runtime scale is wanted. Then copy the three files below from `web/dist/` into this
+directory, plus the repository `LICENSE`:
 
 ```
 patinae-viewer.js       # the ES module facade (PatinaeViewer)
@@ -82,5 +96,7 @@ relative path, keep it alongside.
 ## What the vendored build does not include
 
 * No native plugins (`plugins/raytracer` is a native cdylib), so no ray tracing here.
+* No MSAA, and the offscreen render multiplier is unused; upstream closed that as out of
+  scope (patinae issue 36).
 * `wasm-pack build --no-opt` is what `npm run build` runs, so the wasm is **not**
   wasm-opt'd. A production deploy would add that pass for a smaller payload.

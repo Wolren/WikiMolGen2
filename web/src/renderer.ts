@@ -11,6 +11,7 @@
  * repository, not a package we install.
  */
 
+import { adaptive, ANTIALIAS_MODE, CANVAS_SCALE, SETTLED_SCALE } from "./aa.js";
 import type { ProteinOptions } from "./protein-options.js";
 
 /** One element colour override, mirrored from `wikimolgen2_core::style::ElementColor`. */
@@ -112,6 +113,8 @@ interface PatinaeViewer {
   }): Promise<Blob>;
   countAtoms(selection?: string): number;
   getSequenceData(): { chain_id: string; residues: unknown[] }[];
+  /** Only the adaptive build has it; the stock viewer draws at native size. */
+  setRenderScale?(scale: number): void;
   destroy(): void;
 }
 
@@ -306,8 +309,14 @@ function formatOf(name: string): string {
  * letting the compositor scale it down is what makes the live view smooth: measured
  * 0.62 px ramp, roughly 2.7x wider, and the steps are gone. Exports are unaffected : 
  * they supersample again in Rust.
+ *
+ * A newer patinae build has SMAA 1x instead, see `aa.ts`; the mode picks which one
+ * this build uses, and `adaptive` raises the canvas to 2x once the pointer is still.
  */
-const SUPERSAMPLE = 2;
+const SUPERSAMPLE = CANVAS_SCALE;
+
+/** How long a pointer must be still before adaptive supersampling settles to 2x. */
+const SETTLE_MS = 250;
 
 function frames(count: number): Promise<void> {
   return new Promise((resolve) => {
@@ -380,7 +389,13 @@ export class Renderer {
     await renderer.run("set opaque_background, 1");
     await renderer.run("bg_color white");
     await renderer.run("set orthoscopic, 0");
-    await renderer.run("set antialias, 2");
+    if (ANTIALIAS_MODE === "supersample") {
+      // On the old build `antialias` gates FXAA; the canvas is already 2x.
+      await renderer.run("set antialias, 2");
+    } else {
+      await renderer.run("set raster_antialias, smaa");
+    }
+    if (adaptive()) renderer.bindAdaptiveSupersampling();
     return renderer;
   }
 
@@ -562,7 +577,14 @@ export class Renderer {
     await this.once("specular", `set specular, ${decimal(appearance.specular)}`);
     await this.once("shininess", `set shininess, ${decimal(appearance.shininess)}`);
     await this.once("transparency_mode", `set transparency_mode, ${appearance.transparency_mode}`);
-    await this.once("fxaa_enabled", `set fxaa_enabled, ${appearance.antialias ? 1 : 0}`);
+    if (ANTIALIAS_MODE === "supersample") {
+      await this.once("fxaa_enabled", `set fxaa_enabled, ${appearance.antialias ? 1 : 0}`);
+    } else {
+      await this.once(
+        "raster_antialias",
+        `set raster_antialias, ${appearance.antialias ? "smaa" : "off"}`,
+      );
+    }
 
     // These switch a shader or a pipeline, so each one is only sent when it changes.
     await this.once(
@@ -772,6 +794,38 @@ export class Renderer {
         }
       }
     }
+  }
+
+  /**
+   * Raise the canvas to 2x while the pointer is still, and drop to 1x while it moves.
+   *
+   * SMAA covers an interaction frame cheaply; the settled frame is the one a user
+   * reads, so it gets the supersampled canvas. Needs the patched viewer's setter.
+   */
+  bindAdaptiveSupersampling(): void {
+    const viewer = this.viewer;
+    if (viewer.setRenderScale === undefined) return;
+    const setScale = viewer.setRenderScale.bind(viewer);
+    let timer = 0;
+    const drop = (): void => {
+      window.clearTimeout(timer);
+      setScale(1);
+    };
+    const settle = (): void => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => setScale(SETTLED_SCALE), SETTLE_MS);
+    };
+    this.host.addEventListener("pointerdown", drop);
+    this.host.addEventListener("pointermove", (event) => {
+      // A drag is a move with a button held; a hover is not worth dropping quality.
+      if (event.buttons !== 0) drop();
+    });
+    this.host.addEventListener("wheel", () => {
+      drop();
+      settle();
+    }, { passive: true });
+    this.host.addEventListener("pointerup", settle);
+    this.host.addEventListener("pointercancel", settle);
   }
 
   destroy(): void {

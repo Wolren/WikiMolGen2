@@ -49,7 +49,7 @@ function at(r) {
 }
 const dr = 25, mr = [0, 1, 2, 3, 4], gr = 240;
 class br {
-  constructor(e, t = 1) {
+  constructor(e) {
     b(this, "wasm", null);
     b(this, "canvas");
     b(this, "animFrameId", 0);
@@ -58,16 +58,8 @@ class br {
     b(this, "_deferred", !1);
     b(this, "_revealDuration", 150);
     b(this, "dpr", 1);
-    /**
-     * Render-resolution multiplier (molplate local patch).
-     *
-     * The browser build has no MSAA — every pipeline is sample_count 1 — and FXAA alone
-     * leaves silhouettes quantised to whole pixels. The renderer draws its off-screen
-     * targets that many times larger and the FXAA pass downsamples them to the surface, so
-     * the canvas, its backing store and every pointer coordinate stay exactly as upstream.
-     * Requires picking to be disabled.
-     */
-    b(this, "renderScale");
+    /** Multiple of the CSS size the backing store is drawn at; 1 is native. */
+    b(this, "renderScale", 1);
     b(this, "eventAbort", new AbortController());
     b(this, "macos", /Mac|iPhone|iPad/.test(navigator.platform));
     /** `MouseEvent.buttons` bitmask the WASM side currently believes is pressed. */
@@ -84,7 +76,7 @@ class br {
     b(this, "onPick", null);
     /** Called for renderer warnings produced outside direct command execution. */
     b(this, "onOutput", null);
-    this.container = e, this.renderScale = Number.isFinite(t) ? Math.min(4, Math.max(1, t)) : 1, getComputedStyle(e).position === "static" && (e.style.position = "relative"), this.canvas = document.createElement("canvas"), this.canvas.id = "patinae-canvas-" + Math.random().toString(36).slice(2, 8), this.canvas.style.width = "100%", this.canvas.style.height = "100%", this.canvas.style.display = "block", this.canvas.tabIndex = 0, e.appendChild(this.canvas), this.labelOverlay = new pr(e);
+    this.container = e, getComputedStyle(e).position === "static" && (e.style.position = "relative"), this.canvas = document.createElement("canvas"), this.canvas.id = "patinae-canvas-" + Math.random().toString(36).slice(2, 8), this.canvas.style.width = "100%", this.canvas.style.height = "100%", this.canvas.style.display = "block", this.canvas.tabIndex = 0, e.appendChild(this.canvas), this.labelOverlay = new pr(e);
   }
   /**
    * Initialise the viewer.
@@ -100,7 +92,7 @@ class br {
    *   "performance", "balanced", "lite", "manual:<MiB>", or "auto".
    */
   async init(e = {}) {
-    const t = await import("./patinae_web-DmK7czdA.js");
+    const t = await import("./patinae_web-BQlNsVQa.js");
     await t.default(), this.syncCanvasSize();
     const n = e.picking ?? !1, s = e.selectionOverlay ?? n, a = e.memoryProfile ?? "auto", c = t.WebViewer, u = a === "auto" ? await c.create(
       this.canvas.id,
@@ -380,6 +372,16 @@ class br {
     const e = (window.devicePixelRatio || 1) * this.renderScale, t = this.canvas.getBoundingClientRect();
     this.canvas.width = Math.round(t.width * e), this.canvas.height = Math.round(t.height * e);
   }
+  /**
+   * Draw the canvas at this multiple of its CSS size; the browser downsamples it.
+   *
+   * The interaction ratio stays at plain devicePixelRatio, scaling it too kills
+   * camera input. Only the backing store changes.
+   */
+  setRenderScale(e) {
+    const t = Number.isFinite(e) ? Math.min(4, Math.max(1, e)) : 1;
+    t !== this.renderScale && (this.renderScale = t, this.syncCanvasSize(), this.callWasm("resize", (n) => n.resize(this.canvas.width, this.canvas.height)));
+  }
 }
 function Wt(r) {
   switch (r) {
@@ -440,7 +442,7 @@ function Pe(r) {
     return s || (s = r(n), e[n] = s), s;
   };
 }
-function E(r, e = "") {
+function S(r, e = "") {
   let t = typeof r == "string" ? r : r.source, n = { replace: (s, a) => {
     let c = typeof a == "string" ? a : a.source;
     return c = c.replace(W.caret, "$1"), t = t.replace(s, c), n;
@@ -453,8 +455,8 @@ var _r = ((r = "") => {
   } catch {
     return !1;
   }
-})(), W = { codeRemoveIndent: /^(?: {1,4}| {0,3}\t)/gm, outputLinkReplace: /\\([\[\]])/g, indentCodeCompensation: /^(\s+)(?:```)/, beginningSpace: /^\s+/, endingHash: /#$/, startingSpaceChar: /^ /, endingSpaceChar: / $/, nonSpaceChar: /[^ ]/, newLineCharGlobal: /\n/g, tabCharGlobal: /\t/g, multipleSpaceGlobal: /\s+/g, blankLine: /^[ \t]*$/, doubleBlankLine: /\n[ \t]*\n[ \t]*$/, blockquoteStart: /^ {0,3}>/, blockquoteSetextReplace: /\n {0,3}((?:=+|-+) *)(?=\n|$)/g, blockquoteSetextReplace2: /^ {0,3}>[ \t]?/gm, listReplaceNesting: /^ {1,4}(?=( {4})*[^ ])/g, listIsTask: /^\[[ xX]\] +\S/, listReplaceTask: /^\[[ xX]\] +/, listTaskCheckbox: /\[[ xX]\]/, anyLine: /\n.*\n/, hrefBrackets: /^<(.*)>$/, tableDelimiter: /[:|]/, tableAlignChars: /^\||\| *$/g, tableRowBlankLine: /\n[ \t]*$/, tableAlignRight: /^ *-+: *$/, tableAlignCenter: /^ *:-+: *$/, tableAlignLeft: /^ *:-+ *$/, startATag: /^<a /i, endATag: /^<\/a>/i, startPreScriptTag: /^<(pre|code|kbd|script)(\s|>)/i, endPreScriptTag: /^<\/(pre|code|kbd|script)(\s|>)/i, startAngleBracket: /^</, endAngleBracket: />$/, pedanticHrefTitle: /^([^'"]*[^\s])\s+(['"])(.*)\2/, unicodeAlphaNumeric: /[\p{L}\p{N}]/u, escapeTest: /[&<>"']/, escapeReplace: /[&<>"']/g, escapeTestNoEncode: /[<>"']|&(?!(#\d{1,7}|#[Xx][a-fA-F0-9]{1,6}|\w+);)/, escapeReplaceNoEncode: /[<>"']|&(?!(#\d{1,7}|#[Xx][a-fA-F0-9]{1,6}|\w+);)/g, caret: /(^|[^\[])\^/g, percentDecode: /%25/g, findPipe: /\|/g, splitPipe: / \|/, slashPipe: /\\\|/g, carriageReturn: /\r\n|\r/g, spaceLine: /^ +$/gm, notSpaceStart: /^\S*/, endingNewline: /\n$/, listItemRegex: (r) => new RegExp(`^( {0,3}${r})((?:[	 ][^\\n]*)?(?:\\n|$))`), nextBulletRegex: Pe((r) => new RegExp(`^ {0,${r}}(?:[*+-]|\\d{1,9}[.)])((?:[ 	][^\\n]*)?(?:\\n|$))`)), hrRegex: Pe((r) => new RegExp(`^ {0,${r}}((?:- *){3,}|(?:_ *){3,}|(?:\\* *){3,})(?:\\n+|$)`)), fencesBeginRegex: Pe((r) => new RegExp(`^ {0,${r}}(?:\`\`\`|~~~)`)), headingBeginRegex: Pe((r) => new RegExp(`^ {0,${r}}#`)), htmlBeginRegex: Pe((r) => new RegExp(`^ {0,${r}}<(?:[a-z].*>|!--)`, "i")), blockquoteBeginRegex: Pe((r) => new RegExp(`^ {0,${r}}>`)) }, wr = /^(?:[ \t]*(?:\n|$))+/, yr = /^((?: {4}| {0,3}\t)[^\n]+(?:\n(?:[ \t]*(?:\n|$))*)?)+/, xr = /^ {0,3}(`{3,}(?=[^`\n]*(?:\n|$))|~{3,})([^\n]*)(?:\n|$)(?:|([\s\S]*?)(?:\n|$))(?: {0,3}\1[~`]* *(?=\n|$)|$)/, Xe = /^ {0,3}((?:-[\t ]*){3,}|(?:_[ \t]*){3,}|(?:\*[ \t]*){3,})(?:\n+|$)/, Tr = /^ {0,3}(#{1,6})(?=\s|$)(.*)(?:\n+|$)/, sn = / {0,3}(?:[*+-]|\d{1,9}[.)])/, bs = /^(?!bull |blockCode|fences|blockquote|heading|html|table)((?:.|\n(?!\s*?\n|bull |blockCode|fences|blockquote|heading|html|table))+?)\n {0,3}(=+|-+) *(?:\n+|$)/, ks = E(bs).replace(/bull/g, sn).replace(/blockCode/g, /(?: {4}| {0,3}\t)/).replace(/fences/g, / {0,3}(?:`{3,}|~{3,})/).replace(/blockquote/g, / {0,3}>/).replace(/heading/g, / {0,3}#{1,6}(?:\s|$)/).replace(/html/g, / {0,3}<[^\n>]+>\n/).replace(/\|table/g, "").getRegex(), Er = E(bs).replace(/bull/g, sn).replace(/blockCode/g, /(?: {4}| {0,3}\t)/).replace(/fences/g, / {0,3}(?:`{3,}|~{3,})/).replace(/blockquote/g, / {0,3}>/).replace(/heading/g, / {0,3}#{1,6}(?:\s|$)/).replace(/html/g, / {0,3}<[^\n>]+>\n/).replace(/table/g, / {0,3}\|?(?:[:\- ]*\|)+[\:\- ]*\n/).getRegex(), rn = /^([^\n]+(?:\n(?!hr|heading|lheading|blockquote|fences|list|html|table|[ \t]+\n)[^\n]+)*)/, Sr = /^[^\n]+/, an = /(?!\s*\])(?:\\[\s\S]|[^\[\]\\])+/, vr = E(/^ {0,3}\[(label)\]: *(?:\n[ \t]*)?([^<\s][^\s]*|<.*?>)(?:(?: +(?:\n[ \t]*)?| *\n[ \t]*)(title))? *(?:\n+|$)/).replace("label", an).replace("title", /(?:"(?:\\"?|[^"\\])*"|'[^'\n]*(?:\n[^'\n]+)*\n?'|\([^()]*\))/).getRegex(), Ar = E(/^(bull)([ \t][^\n]*?)?(?:\n|$)/).replace(/bull/g, sn).getRegex(), ft = "address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frame|frameset|h[1-6]|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|meta|nav|noframes|ol|optgroup|option|p|param|search|section|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul", on = /<!--(?:-?>|[\s\S]*?(?:-->|$))/, Rr = E("^ {0,3}(?:<(script|pre|style|textarea)[\\s>][\\s\\S]*?(?:</\\1>[^\\n]*\\n*|$)|comment[^\\n]*(\\n+|$)|<\\?[\\s\\S]*?(?:\\?>[^\\n]*\\n*|$)|<![A-Z][\\s\\S]*?(?:>[^\\n]*\\n*|$)|<!\\[CDATA\\[[\\s\\S]*?(?:\\]\\]>[^\\n]*\\n*|$)|</?(tag)(?: +|\\n|/?>)[\\s\\S]*?(?:(?:\\n[ 	]*)+\\n|$)|<(?!script|pre|style|textarea)([a-z][\\w-]*)(?:attribute)*? */?>(?=[ \\t]*(?:\\n|$))[\\s\\S]*?(?:(?:\\n[ 	]*)+\\n|$)|</(?!script|pre|style|textarea)[a-z][\\w-]*\\s*>(?=[ \\t]*(?:\\n|$))[\\s\\S]*?(?:(?:\\n[ 	]*)+\\n|$))", "i").replace("comment", on).replace("tag", ft).replace("attribute", / +[a-zA-Z:_][\w.:-]*(?: *= *"[^"\n]*"| *= *'[^'\n]*'| *= *[^\s"'=<>`]+)?/).getRegex(), _s = (r) => E(rn).replace("hr", Xe).replace("heading", " {0,3}#{1,6}(?:\\s|$)").replace("|lheading", "").replace("|table", "").replace("blockquote", " {0,3}>").replace("fences", " {0,3}(?:`{3,}(?=[^`\\n]*\\n)|~~~)[^\\n]*\\n").replace("list", r).replace("html", "</?(?:tag)(?: +|\\n|/?>)|<(?:script|pre|style|textarea|!--)").replace("tag", ft).getRegex(), Lr = _s(/ {0,3}(?:[*+-]|1[.)])[ \t]+[^ \t\n]/), Or = _s(/ {0,3}(?:[*+-]|\d{1,9}[.)])(?:[ \t]|\n|$)/), Cr = E(/^( {0,3}> ?(paragraph|[^\n]*)(?:\n|$))+/).replace("paragraph", Or).getRegex(), ln = { blockquote: Cr, code: yr, def: vr, fences: xr, heading: Tr, hr: Xe, html: Rr, lheading: ks, list: Ar, newline: wr, paragraph: Lr, table: ye, text: Sr }, Gn = E("^ *([^\\n ].*)\\n {0,3}((?:\\| *)?:?-+:? *(?:\\| *:?-+:? *)*(?:\\| *)?)(?:\\n((?:(?! *\\n|hr|heading|blockquote|code|fences|list|html).*(?:\\n|$))*)\\n*|$)").replace("hr", Xe).replace("heading", " {0,3}#{1,6}(?:\\s|$)").replace("blockquote", " {0,3}>").replace("code", "(?: {4}| {0,3}	)[^\\n]").replace("fences", " {0,3}(?:`{3,}(?=[^`\\n]*\\n)|~~~)[^\\n]*\\n").replace("list", " {0,3}(?:[*+-]|1[.)])[ \\t]").replace("html", "</?(?:tag)(?: +|\\n|/?>)|<(?:script|pre|style|textarea|!--)").replace("tag", ft).getRegex(), Pr = { ...ln, lheading: Er, table: Gn, paragraph: E(rn).replace("hr", Xe).replace("heading", " {0,3}#{1,6}(?:\\s|$)").replace("|lheading", "").replace("table", Gn).replace("blockquote", " {0,3}>").replace("fences", " {0,3}(?:`{3,}(?=[^`\\n]*\\n)|~~~)[^\\n]*\\n").replace("list", " {0,3}(?:[*+-]|1[.)])[ \\t]+[^ \\t\\n]").replace("html", "</?(?:tag)(?: +|\\n|/?>)|<(?:script|pre|style|textarea|!--)").replace("tag", ft).getRegex() }, Ir = { ...ln, html: E(`^ *(?:comment *(?:\\n|\\s*$)|<(tag)[\\s\\S]+?</\\1> *(?:\\n{2,}|\\s*$)|<tag(?:"[^"]*"|'[^']*'|\\s[^'"/>\\s]*)*?/?> *(?:\\n{2,}|\\s*$))`).replace("comment", on).replace(/tag/g, "(?!(?:a|em|strong|small|s|cite|q|dfn|abbr|data|time|code|var|samp|kbd|sub|sup|i|b|u|mark|ruby|rt|rp|bdi|bdo|span|br|wbr|ins|del|img)\\b)\\w+(?!:|[^\\w\\s@]*@)\\b").getRegex(), def: /^ *\[([^\]]+)\]: *<?([^\s>]+)>?(?: +(["(][^\n]+[")]))? *(?:\n+|$)/, heading: /^(#{1,6})(.*)(?:\n+|$)/, fences: ye, lheading: /^(.+?)\n {0,3}(=+|-+) *(?:\n+|$)/, paragraph: E(rn).replace("hr", Xe).replace("heading", ` *#{1,6} *[^
-]`).replace("lheading", ks).replace("|table", "").replace("blockquote", " {0,3}>").replace("|fences", "").replace("|list", "").replace("|html", "").replace("|tag", "").getRegex() }, Dr = /^\\([!"#$%&'()*+,\-./:;<=>?@\[\]\\^_`{|}~])/, Mr = /^(`+)([^`]|[^`][\s\S]*?[^`])\1(?!`)/, ws = /^( {2,}|\\)\n(?!\s*$)/, $r = /^(`+|[^`])(?:(?= {2,}\n)|[\s\S]*?(?:(?=[\\<!\[`*_]|\b_|$)|[^ ](?= {2,}\n)))/, Me = /[\p{P}\p{S}]/u, dt = /[\s\p{P}\p{S}]/u, cn = /[^\s\p{P}\p{S}]/u, Nr = E(/^((?![*_])punctSpace)/, "u").replace(/punctSpace/g, dt).getRegex(), ys = /(?!~)[\p{P}\p{S}]/u, zr = /(?!~)[\s\p{P}\p{S}]/u, Fr = /(?:[^\s\p{P}\p{S}]|~)/u, Wr = E(/link|precode-code|html/, "g").replace("link", /\[(?:[^\[\]`]|(?<a>`+)[^`]+\k<a>(?!`))*?\]\((?:\\[\s\S]|[^\\\(\)]|\((?:\\[\s\S]|[^\\\(\)])*\))*\)/).replace("precode-", _r ? "(?<!`)()" : "(^^|[^`])").replace("code", /(?<b>`+)[^`]+\k<b>(?!`)/).replace("html", /<(?! )[^<>]*?>/).getRegex(), xs = /^(?:\*+(?:((?!\*)punct)|([^\s*]))?)|^_+(?:((?!_)punct)|([^\s_]))?/, Ur = E(xs, "u").replace(/punct/g, Me).getRegex(), jr = E(xs, "u").replace(/punct/g, ys).getRegex(), Ts = "^[^_*]*?__[^_*]*?\\*[^_*]*?(?=__)|[^*]+(?=[^*])|(?!\\*)punct(\\*+)(?=[\\s]|$)|notPunctSpace(\\*+)(?!\\*)(?=punctSpace|$)|(?!\\*)punctSpace(\\*+)(?=notPunctSpace)|[\\s](\\*+)(?!\\*)(?=punct)|(?!\\*)punct(\\*+)(?!\\*)(?=punct)|notPunctSpace(\\*+)(?=notPunctSpace)", Br = E(Ts, "gu").replace(/notPunctSpace/g, cn).replace(/punctSpace/g, dt).replace(/punct/g, Me).getRegex(), qr = E(Ts, "gu").replace(/notPunctSpace/g, Fr).replace(/punctSpace/g, zr).replace(/punct/g, ys).getRegex(), Hr = E("^[^_*]*?\\*\\*[^_*]*?_[^_*]*?(?=\\*\\*)|[^_]+(?=[^_])|(?!_)punct(_+)(?=[\\s]|$)|notPunctSpace(_+)(?!_)(?=punctSpace|$)|(?!_)punctSpace(_+)(?=notPunctSpace)|[\\s](_+)(?!_)(?=punct)|(?!_)punct(_+)(?!_)(?=punct)", "gu").replace(/notPunctSpace/g, cn).replace(/punctSpace/g, dt).replace(/punct/g, Me).getRegex(), Gr = E(/^~~?(?:((?!~)punct)|[^\s~])/, "u").replace(/punct/g, Me).getRegex(), Yr = "^[^~]+(?=[^~])|(?!~)punct(~~?)(?=[\\s]|$)|notPunctSpace(~~?)(?!~)(?=punctSpace|$)|(?!~)punctSpace(~~?)(?=notPunctSpace)|[\\s](~~?)(?!~)(?=punct)|(?!~)punct(~~?)(?!~)(?=punct)|notPunctSpace(~~?)(?=notPunctSpace)", Vr = E(Yr, "gu").replace(/notPunctSpace/g, cn).replace(/punctSpace/g, dt).replace(/punct/g, Me).getRegex(), Xr = E(/\\(punct)/, "gu").replace(/punct/g, Me).getRegex(), Zr = E(/^<(scheme:[^\s\x00-\x1f<>]*|email)>/).replace("scheme", /[a-zA-Z][a-zA-Z0-9+.-]{1,31}/).replace("email", /[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+(@)[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+(?![-_])/).getRegex(), Kr = E(on).replace("(?:-->|$)", "-->").getRegex(), Qr = E("^comment|^</[a-zA-Z][\\w:-]*\\s*>|^<[a-zA-Z][\\w-]*(?:attribute)*?\\s*/?>|^<\\?[\\s\\S]*?\\?>|^<![a-zA-Z]+\\s[\\s\\S]*?>|^<!\\[CDATA\\[[\\s\\S]*?\\]\\]>").replace("comment", Kr).replace("attribute", /\s+[a-zA-Z:_][\w.:-]*(?:\s*=\s*"[^"]*"|\s*=\s*'[^']*'|\s*=\s*[^\s"'=<>`]+)?/).getRegex(), ut = /(?:\[(?:\\[\s\S]|[^\[\]\\])*\]|\\[\s\S]|`+(?!`)[^`]*?`+(?!`)|``+(?=\])|[^\[\]\\`])*?/, Jr = E(/^!?\[(label)\]\(\s*(href)(?:(?:[ \t]+(?:\n[ \t]*)?|\n[ \t]*)(title))?\s*\)/).replace("label", ut).replace("href", /<(?:\\.|[^\n<>\\])+>|[^ \t\n\x00-\x1f]+|(?=\))/).replace("title", /"(?:\\"?|[^"\\])*"|'(?:\\'?|[^'\\])*'|\((?:\\\)?|[^)\\])*\)/).getRegex(), Es = E(/^!?\[(label)\]\[(ref)\]/).replace("label", ut).replace("ref", an).getRegex(), Ss = E(/^!?\[(ref)\](?:\[\])?/).replace("ref", an).getRegex(), ei = E("reflink|nolink(?!\\()", "g").replace("reflink", Es).replace("nolink", Ss).getRegex(), Yn = /[hH][tT][tT][pP][sS]?|[fF][tT][pP]/, un = { _backpedal: ye, anyPunctuation: Xr, autolink: Zr, blockSkip: Wr, br: ws, code: Mr, del: ye, delLDelim: ye, delRDelim: ye, emStrongLDelim: Ur, emStrongRDelimAst: Br, emStrongRDelimUnd: Hr, escape: Dr, link: Jr, nolink: Ss, punctuation: Nr, reflink: Es, reflinkSearch: ei, tag: Qr, text: $r, url: ye }, ti = { ...un, link: E(/^!?\[(label)\]\((.*?)\)/).replace("label", ut).getRegex(), reflink: E(/^!?\[(label)\]\s*\[([^\]]*)\]/).replace("label", ut).getRegex() }, Kt = { ...un, emStrongRDelimAst: qr, emStrongLDelim: jr, delLDelim: Gr, delRDelim: Vr, url: E(/^((?:protocol):\/\/|www\.)(?:[a-zA-Z0-9\-]+\.?)+[^\s<]*|^email/).replace("protocol", Yn).replace("email", /[A-Za-z0-9._+-]+(@)[a-zA-Z0-9-_]+(?:\.[a-zA-Z0-9-_]*[a-zA-Z0-9])+(?![-_])/).getRegex(), _backpedal: /(?:[^?!.,:;*_'"~()&]+|\([^)]*\)|&(?![a-zA-Z0-9]+;$)|[?!.,:;*_'"~)]+(?!$))+/, del: /^(~~?)(?=[^\s~])((?:\\[\s\S]|[^\\])*?(?:\\[\s\S]|[^\s~\\]))\1(?=[^~]|$)/, text: E(/^(`+|~+|[^`~])(?:(?=[`~])|(?= {2,}\n)|(?=[a-zA-Z0-9.!#$%&'*+\/=?_`{\|}~-]+@)|[\s\S]*?(?:(?=[\\<!\[`*~_]|\b_|protocol:\/\/|www\.|$)|[^ ](?= {2,}\n)|[^a-zA-Z0-9.!#$%&'*+\/=?_`{\|}~-](?=[a-zA-Z0-9.!#$%&'*+\/=?_`{\|}~-]+@)))/).replace("protocol", Yn).getRegex() }, ni = { ...Kt, br: E(ws).replace("{2,}", "*").getRegex(), text: E(Kt.text).replace("\\b_", "\\b_| {2,}\\n").replace(/\{2,\}/g, "*").getRegex() }, ot = { normal: ln, gfm: Pr, pedantic: Ir }, Be = { normal: un, gfm: Kt, breaks: ni, pedantic: ti }, si = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }, Vn = (r) => si[r];
+})(), W = { codeRemoveIndent: /^(?: {1,4}| {0,3}\t)/gm, outputLinkReplace: /\\([\[\]])/g, indentCodeCompensation: /^(\s+)(?:```)/, beginningSpace: /^\s+/, endingHash: /#$/, startingSpaceChar: /^ /, endingSpaceChar: / $/, nonSpaceChar: /[^ ]/, newLineCharGlobal: /\n/g, tabCharGlobal: /\t/g, multipleSpaceGlobal: /\s+/g, blankLine: /^[ \t]*$/, doubleBlankLine: /\n[ \t]*\n[ \t]*$/, blockquoteStart: /^ {0,3}>/, blockquoteSetextReplace: /\n {0,3}((?:=+|-+) *)(?=\n|$)/g, blockquoteSetextReplace2: /^ {0,3}>[ \t]?/gm, listReplaceNesting: /^ {1,4}(?=( {4})*[^ ])/g, listIsTask: /^\[[ xX]\] +\S/, listReplaceTask: /^\[[ xX]\] +/, listTaskCheckbox: /\[[ xX]\]/, anyLine: /\n.*\n/, hrefBrackets: /^<(.*)>$/, tableDelimiter: /[:|]/, tableAlignChars: /^\||\| *$/g, tableRowBlankLine: /\n[ \t]*$/, tableAlignRight: /^ *-+: *$/, tableAlignCenter: /^ *:-+: *$/, tableAlignLeft: /^ *:-+ *$/, startATag: /^<a /i, endATag: /^<\/a>/i, startPreScriptTag: /^<(pre|code|kbd|script)(\s|>)/i, endPreScriptTag: /^<\/(pre|code|kbd|script)(\s|>)/i, startAngleBracket: /^</, endAngleBracket: />$/, pedanticHrefTitle: /^([^'"]*[^\s])\s+(['"])(.*)\2/, unicodeAlphaNumeric: /[\p{L}\p{N}]/u, escapeTest: /[&<>"']/, escapeReplace: /[&<>"']/g, escapeTestNoEncode: /[<>"']|&(?!(#\d{1,7}|#[Xx][a-fA-F0-9]{1,6}|\w+);)/, escapeReplaceNoEncode: /[<>"']|&(?!(#\d{1,7}|#[Xx][a-fA-F0-9]{1,6}|\w+);)/g, caret: /(^|[^\[])\^/g, percentDecode: /%25/g, findPipe: /\|/g, splitPipe: / \|/, slashPipe: /\\\|/g, carriageReturn: /\r\n|\r/g, spaceLine: /^ +$/gm, notSpaceStart: /^\S*/, endingNewline: /\n$/, listItemRegex: (r) => new RegExp(`^( {0,3}${r})((?:[	 ][^\\n]*)?(?:\\n|$))`), nextBulletRegex: Pe((r) => new RegExp(`^ {0,${r}}(?:[*+-]|\\d{1,9}[.)])((?:[ 	][^\\n]*)?(?:\\n|$))`)), hrRegex: Pe((r) => new RegExp(`^ {0,${r}}((?:- *){3,}|(?:_ *){3,}|(?:\\* *){3,})(?:\\n+|$)`)), fencesBeginRegex: Pe((r) => new RegExp(`^ {0,${r}}(?:\`\`\`|~~~)`)), headingBeginRegex: Pe((r) => new RegExp(`^ {0,${r}}#`)), htmlBeginRegex: Pe((r) => new RegExp(`^ {0,${r}}<(?:[a-z].*>|!--)`, "i")), blockquoteBeginRegex: Pe((r) => new RegExp(`^ {0,${r}}>`)) }, wr = /^(?:[ \t]*(?:\n|$))+/, yr = /^((?: {4}| {0,3}\t)[^\n]+(?:\n(?:[ \t]*(?:\n|$))*)?)+/, xr = /^ {0,3}(`{3,}(?=[^`\n]*(?:\n|$))|~{3,})([^\n]*)(?:\n|$)(?:|([\s\S]*?)(?:\n|$))(?: {0,3}\1[~`]* *(?=\n|$)|$)/, Xe = /^ {0,3}((?:-[\t ]*){3,}|(?:_[ \t]*){3,}|(?:\*[ \t]*){3,})(?:\n+|$)/, Tr = /^ {0,3}(#{1,6})(?=\s|$)(.*)(?:\n+|$)/, sn = / {0,3}(?:[*+-]|\d{1,9}[.)])/, bs = /^(?!bull |blockCode|fences|blockquote|heading|html|table)((?:.|\n(?!\s*?\n|bull |blockCode|fences|blockquote|heading|html|table))+?)\n {0,3}(=+|-+) *(?:\n+|$)/, ks = S(bs).replace(/bull/g, sn).replace(/blockCode/g, /(?: {4}| {0,3}\t)/).replace(/fences/g, / {0,3}(?:`{3,}|~{3,})/).replace(/blockquote/g, / {0,3}>/).replace(/heading/g, / {0,3}#{1,6}(?:\s|$)/).replace(/html/g, / {0,3}<[^\n>]+>\n/).replace(/\|table/g, "").getRegex(), Sr = S(bs).replace(/bull/g, sn).replace(/blockCode/g, /(?: {4}| {0,3}\t)/).replace(/fences/g, / {0,3}(?:`{3,}|~{3,})/).replace(/blockquote/g, / {0,3}>/).replace(/heading/g, / {0,3}#{1,6}(?:\s|$)/).replace(/html/g, / {0,3}<[^\n>]+>\n/).replace(/table/g, / {0,3}\|?(?:[:\- ]*\|)+[\:\- ]*\n/).getRegex(), rn = /^([^\n]+(?:\n(?!hr|heading|lheading|blockquote|fences|list|html|table|[ \t]+\n)[^\n]+)*)/, Er = /^[^\n]+/, an = /(?!\s*\])(?:\\[\s\S]|[^\[\]\\])+/, vr = S(/^ {0,3}\[(label)\]: *(?:\n[ \t]*)?([^<\s][^\s]*|<.*?>)(?:(?: +(?:\n[ \t]*)?| *\n[ \t]*)(title))? *(?:\n+|$)/).replace("label", an).replace("title", /(?:"(?:\\"?|[^"\\])*"|'[^'\n]*(?:\n[^'\n]+)*\n?'|\([^()]*\))/).getRegex(), Ar = S(/^(bull)([ \t][^\n]*?)?(?:\n|$)/).replace(/bull/g, sn).getRegex(), ft = "address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frame|frameset|h[1-6]|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|meta|nav|noframes|ol|optgroup|option|p|param|search|section|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul", on = /<!--(?:-?>|[\s\S]*?(?:-->|$))/, Rr = S("^ {0,3}(?:<(script|pre|style|textarea)[\\s>][\\s\\S]*?(?:</\\1>[^\\n]*\\n*|$)|comment[^\\n]*(\\n+|$)|<\\?[\\s\\S]*?(?:\\?>[^\\n]*\\n*|$)|<![A-Z][\\s\\S]*?(?:>[^\\n]*\\n*|$)|<!\\[CDATA\\[[\\s\\S]*?(?:\\]\\]>[^\\n]*\\n*|$)|</?(tag)(?: +|\\n|/?>)[\\s\\S]*?(?:(?:\\n[ 	]*)+\\n|$)|<(?!script|pre|style|textarea)([a-z][\\w-]*)(?:attribute)*? */?>(?=[ \\t]*(?:\\n|$))[\\s\\S]*?(?:(?:\\n[ 	]*)+\\n|$)|</(?!script|pre|style|textarea)[a-z][\\w-]*\\s*>(?=[ \\t]*(?:\\n|$))[\\s\\S]*?(?:(?:\\n[ 	]*)+\\n|$))", "i").replace("comment", on).replace("tag", ft).replace("attribute", / +[a-zA-Z:_][\w.:-]*(?: *= *"[^"\n]*"| *= *'[^'\n]*'| *= *[^\s"'=<>`]+)?/).getRegex(), _s = (r) => S(rn).replace("hr", Xe).replace("heading", " {0,3}#{1,6}(?:\\s|$)").replace("|lheading", "").replace("|table", "").replace("blockquote", " {0,3}>").replace("fences", " {0,3}(?:`{3,}(?=[^`\\n]*\\n)|~~~)[^\\n]*\\n").replace("list", r).replace("html", "</?(?:tag)(?: +|\\n|/?>)|<(?:script|pre|style|textarea|!--)").replace("tag", ft).getRegex(), Lr = _s(/ {0,3}(?:[*+-]|1[.)])[ \t]+[^ \t\n]/), Or = _s(/ {0,3}(?:[*+-]|\d{1,9}[.)])(?:[ \t]|\n|$)/), Cr = S(/^( {0,3}> ?(paragraph|[^\n]*)(?:\n|$))+/).replace("paragraph", Or).getRegex(), ln = { blockquote: Cr, code: yr, def: vr, fences: xr, heading: Tr, hr: Xe, html: Rr, lheading: ks, list: Ar, newline: wr, paragraph: Lr, table: ye, text: Er }, Gn = S("^ *([^\\n ].*)\\n {0,3}((?:\\| *)?:?-+:? *(?:\\| *:?-+:? *)*(?:\\| *)?)(?:\\n((?:(?! *\\n|hr|heading|blockquote|code|fences|list|html).*(?:\\n|$))*)\\n*|$)").replace("hr", Xe).replace("heading", " {0,3}#{1,6}(?:\\s|$)").replace("blockquote", " {0,3}>").replace("code", "(?: {4}| {0,3}	)[^\\n]").replace("fences", " {0,3}(?:`{3,}(?=[^`\\n]*\\n)|~~~)[^\\n]*\\n").replace("list", " {0,3}(?:[*+-]|1[.)])[ \\t]").replace("html", "</?(?:tag)(?: +|\\n|/?>)|<(?:script|pre|style|textarea|!--)").replace("tag", ft).getRegex(), Pr = { ...ln, lheading: Sr, table: Gn, paragraph: S(rn).replace("hr", Xe).replace("heading", " {0,3}#{1,6}(?:\\s|$)").replace("|lheading", "").replace("table", Gn).replace("blockquote", " {0,3}>").replace("fences", " {0,3}(?:`{3,}(?=[^`\\n]*\\n)|~~~)[^\\n]*\\n").replace("list", " {0,3}(?:[*+-]|1[.)])[ \\t]+[^ \\t\\n]").replace("html", "</?(?:tag)(?: +|\\n|/?>)|<(?:script|pre|style|textarea|!--)").replace("tag", ft).getRegex() }, Ir = { ...ln, html: S(`^ *(?:comment *(?:\\n|\\s*$)|<(tag)[\\s\\S]+?</\\1> *(?:\\n{2,}|\\s*$)|<tag(?:"[^"]*"|'[^']*'|\\s[^'"/>\\s]*)*?/?> *(?:\\n{2,}|\\s*$))`).replace("comment", on).replace(/tag/g, "(?!(?:a|em|strong|small|s|cite|q|dfn|abbr|data|time|code|var|samp|kbd|sub|sup|i|b|u|mark|ruby|rt|rp|bdi|bdo|span|br|wbr|ins|del|img)\\b)\\w+(?!:|[^\\w\\s@]*@)\\b").getRegex(), def: /^ *\[([^\]]+)\]: *<?([^\s>]+)>?(?: +(["(][^\n]+[")]))? *(?:\n+|$)/, heading: /^(#{1,6})(.*)(?:\n+|$)/, fences: ye, lheading: /^(.+?)\n {0,3}(=+|-+) *(?:\n+|$)/, paragraph: S(rn).replace("hr", Xe).replace("heading", ` *#{1,6} *[^
+]`).replace("lheading", ks).replace("|table", "").replace("blockquote", " {0,3}>").replace("|fences", "").replace("|list", "").replace("|html", "").replace("|tag", "").getRegex() }, Dr = /^\\([!"#$%&'()*+,\-./:;<=>?@\[\]\\^_`{|}~])/, Mr = /^(`+)([^`]|[^`][\s\S]*?[^`])\1(?!`)/, ws = /^( {2,}|\\)\n(?!\s*$)/, $r = /^(`+|[^`])(?:(?= {2,}\n)|[\s\S]*?(?:(?=[\\<!\[`*_]|\b_|$)|[^ ](?= {2,}\n)))/, Me = /[\p{P}\p{S}]/u, dt = /[\s\p{P}\p{S}]/u, cn = /[^\s\p{P}\p{S}]/u, Nr = S(/^((?![*_])punctSpace)/, "u").replace(/punctSpace/g, dt).getRegex(), ys = /(?!~)[\p{P}\p{S}]/u, zr = /(?!~)[\s\p{P}\p{S}]/u, Fr = /(?:[^\s\p{P}\p{S}]|~)/u, Wr = S(/link|precode-code|html/, "g").replace("link", /\[(?:[^\[\]`]|(?<a>`+)[^`]+\k<a>(?!`))*?\]\((?:\\[\s\S]|[^\\\(\)]|\((?:\\[\s\S]|[^\\\(\)])*\))*\)/).replace("precode-", _r ? "(?<!`)()" : "(^^|[^`])").replace("code", /(?<b>`+)[^`]+\k<b>(?!`)/).replace("html", /<(?! )[^<>]*?>/).getRegex(), xs = /^(?:\*+(?:((?!\*)punct)|([^\s*]))?)|^_+(?:((?!_)punct)|([^\s_]))?/, Ur = S(xs, "u").replace(/punct/g, Me).getRegex(), jr = S(xs, "u").replace(/punct/g, ys).getRegex(), Ts = "^[^_*]*?__[^_*]*?\\*[^_*]*?(?=__)|[^*]+(?=[^*])|(?!\\*)punct(\\*+)(?=[\\s]|$)|notPunctSpace(\\*+)(?!\\*)(?=punctSpace|$)|(?!\\*)punctSpace(\\*+)(?=notPunctSpace)|[\\s](\\*+)(?!\\*)(?=punct)|(?!\\*)punct(\\*+)(?!\\*)(?=punct)|notPunctSpace(\\*+)(?=notPunctSpace)", Br = S(Ts, "gu").replace(/notPunctSpace/g, cn).replace(/punctSpace/g, dt).replace(/punct/g, Me).getRegex(), qr = S(Ts, "gu").replace(/notPunctSpace/g, Fr).replace(/punctSpace/g, zr).replace(/punct/g, ys).getRegex(), Hr = S("^[^_*]*?\\*\\*[^_*]*?_[^_*]*?(?=\\*\\*)|[^_]+(?=[^_])|(?!_)punct(_+)(?=[\\s]|$)|notPunctSpace(_+)(?!_)(?=punctSpace|$)|(?!_)punctSpace(_+)(?=notPunctSpace)|[\\s](_+)(?!_)(?=punct)|(?!_)punct(_+)(?!_)(?=punct)", "gu").replace(/notPunctSpace/g, cn).replace(/punctSpace/g, dt).replace(/punct/g, Me).getRegex(), Gr = S(/^~~?(?:((?!~)punct)|[^\s~])/, "u").replace(/punct/g, Me).getRegex(), Yr = "^[^~]+(?=[^~])|(?!~)punct(~~?)(?=[\\s]|$)|notPunctSpace(~~?)(?!~)(?=punctSpace|$)|(?!~)punctSpace(~~?)(?=notPunctSpace)|[\\s](~~?)(?!~)(?=punct)|(?!~)punct(~~?)(?!~)(?=punct)|notPunctSpace(~~?)(?=notPunctSpace)", Vr = S(Yr, "gu").replace(/notPunctSpace/g, cn).replace(/punctSpace/g, dt).replace(/punct/g, Me).getRegex(), Xr = S(/\\(punct)/, "gu").replace(/punct/g, Me).getRegex(), Zr = S(/^<(scheme:[^\s\x00-\x1f<>]*|email)>/).replace("scheme", /[a-zA-Z][a-zA-Z0-9+.-]{1,31}/).replace("email", /[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+(@)[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+(?![-_])/).getRegex(), Kr = S(on).replace("(?:-->|$)", "-->").getRegex(), Qr = S("^comment|^</[a-zA-Z][\\w:-]*\\s*>|^<[a-zA-Z][\\w-]*(?:attribute)*?\\s*/?>|^<\\?[\\s\\S]*?\\?>|^<![a-zA-Z]+\\s[\\s\\S]*?>|^<!\\[CDATA\\[[\\s\\S]*?\\]\\]>").replace("comment", Kr).replace("attribute", /\s+[a-zA-Z:_][\w.:-]*(?:\s*=\s*"[^"]*"|\s*=\s*'[^']*'|\s*=\s*[^\s"'=<>`]+)?/).getRegex(), ut = /(?:\[(?:\\[\s\S]|[^\[\]\\])*\]|\\[\s\S]|`+(?!`)[^`]*?`+(?!`)|``+(?=\])|[^\[\]\\`])*?/, Jr = S(/^!?\[(label)\]\(\s*(href)(?:(?:[ \t]+(?:\n[ \t]*)?|\n[ \t]*)(title))?\s*\)/).replace("label", ut).replace("href", /<(?:\\.|[^\n<>\\])+>|[^ \t\n\x00-\x1f]+|(?=\))/).replace("title", /"(?:\\"?|[^"\\])*"|'(?:\\'?|[^'\\])*'|\((?:\\\)?|[^)\\])*\)/).getRegex(), Ss = S(/^!?\[(label)\]\[(ref)\]/).replace("label", ut).replace("ref", an).getRegex(), Es = S(/^!?\[(ref)\](?:\[\])?/).replace("ref", an).getRegex(), ei = S("reflink|nolink(?!\\()", "g").replace("reflink", Ss).replace("nolink", Es).getRegex(), Yn = /[hH][tT][tT][pP][sS]?|[fF][tT][pP]/, un = { _backpedal: ye, anyPunctuation: Xr, autolink: Zr, blockSkip: Wr, br: ws, code: Mr, del: ye, delLDelim: ye, delRDelim: ye, emStrongLDelim: Ur, emStrongRDelimAst: Br, emStrongRDelimUnd: Hr, escape: Dr, link: Jr, nolink: Es, punctuation: Nr, reflink: Ss, reflinkSearch: ei, tag: Qr, text: $r, url: ye }, ti = { ...un, link: S(/^!?\[(label)\]\((.*?)\)/).replace("label", ut).getRegex(), reflink: S(/^!?\[(label)\]\s*\[([^\]]*)\]/).replace("label", ut).getRegex() }, Kt = { ...un, emStrongRDelimAst: qr, emStrongLDelim: jr, delLDelim: Gr, delRDelim: Vr, url: S(/^((?:protocol):\/\/|www\.)(?:[a-zA-Z0-9\-]+\.?)+[^\s<]*|^email/).replace("protocol", Yn).replace("email", /[A-Za-z0-9._+-]+(@)[a-zA-Z0-9-_]+(?:\.[a-zA-Z0-9-_]*[a-zA-Z0-9])+(?![-_])/).getRegex(), _backpedal: /(?:[^?!.,:;*_'"~()&]+|\([^)]*\)|&(?![a-zA-Z0-9]+;$)|[?!.,:;*_'"~)]+(?!$))+/, del: /^(~~?)(?=[^\s~])((?:\\[\s\S]|[^\\])*?(?:\\[\s\S]|[^\s~\\]))\1(?=[^~]|$)/, text: S(/^(`+|~+|[^`~])(?:(?=[`~])|(?= {2,}\n)|(?=[a-zA-Z0-9.!#$%&'*+\/=?_`{\|}~-]+@)|[\s\S]*?(?:(?=[\\<!\[`*~_]|\b_|protocol:\/\/|www\.|$)|[^ ](?= {2,}\n)|[^a-zA-Z0-9.!#$%&'*+\/=?_`{\|}~-](?=[a-zA-Z0-9.!#$%&'*+\/=?_`{\|}~-]+@)))/).replace("protocol", Yn).getRegex() }, ni = { ...Kt, br: S(ws).replace("{2,}", "*").getRegex(), text: S(Kt.text).replace("\\b_", "\\b_| {2,}\\n").replace(/\{2,\}/g, "*").getRegex() }, ot = { normal: ln, gfm: Pr, pedantic: Ir }, Be = { normal: un, gfm: Kt, breaks: ni, pedantic: ti }, si = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }, Vn = (r) => si[r];
 function ie(r, e) {
   if (e) {
     if (W.escapeTest.test(r)) return r.replace(W.escapeReplace, Vn);
@@ -1664,7 +1666,7 @@ function Os(r) {
     return tn(r, t);
   };
 }
-function S(r, e) {
+function E(r, e) {
   let t = arguments.length > 2 && arguments[2] !== void 0 ? arguments[2] : we;
   if (es && es(r, null), !De(e)) return r;
   let n = e.length;
@@ -1942,7 +1944,7 @@ const as = N([
   "feSpotLight",
   "feTile",
   "feTurbulence"
-]), Ei = N([
+]), Si = N([
   "animate",
   "color-profile",
   "cursor",
@@ -1996,7 +1998,7 @@ const as = N([
   "munder",
   "munderover",
   "mprescripts"
-]), Si = N([
+]), Ei = N([
   "maction",
   "maligngroup",
   "malignmark",
@@ -2398,7 +2400,7 @@ const as = N([
   documentType: 10,
   documentFragment: 11,
   notation: 12
-}, $i = N(S({}, [
+}, $i = N(E({}, [
   "style",
   "script",
   "xmp",
@@ -2440,7 +2442,7 @@ const as = N([
     uponSanitizeShadowNode: []
   };
 }, de = function(e, t, n, s) {
-  return H(e, t) && De(e[t]) ? S(s.base ? G(s.base) : {}, e[t], s.transform) : n;
+  return H(e, t) && De(e[t]) ? E(s.base ? G(s.base) : {}, e[t], s.transform) : n;
 }, Xt = function(e, t, n) {
   const s = H(e, t) ? e[t] : void 0;
   return s && typeof s == "object" ? G(s) : n();
@@ -2469,7 +2471,7 @@ function Cs() {
   let j, me = "", gt, fn = !1, Ne = 0;
   const dn = function() {
     if (Ne > 0) throw ce('A configured TRUSTED_TYPES_POLICY callback (createHTML or createScriptURL) must not call DOMPurify.sanitize, as that causes infinite recursion. Do not pass a policy whose callbacks wrap DOMPurify as TRUSTED_TYPES_POLICY; see the "DOMPurify and Trusted Types" section of the README.');
-  }, Ee = function(i) {
+  }, Se = function(i) {
     dn(), Ne++;
     try {
       return j.createHTML(i);
@@ -2490,7 +2492,7 @@ function Cs() {
   e.isSupported = typeof vs == "function" && typeof D == "function" && bt && bt.createHTMLDocument !== void 0;
   const Ns = vi, zs = Ai, Fs = Ri, Ws = Li, Us = Oi, js = Ci, gn = Pi, Bs = Di;
   let bn = us, R = null;
-  const kt = S({}, [
+  const kt = E({}, [
     ...as,
     ...qt,
     ...Ht,
@@ -2498,7 +2500,7 @@ function Cs() {
     ...os
   ]);
   let L = null;
-  const _t = S({}, [
+  const _t = E({}, [
     ...ls,
     ...Yt,
     ...cs,
@@ -2538,10 +2540,10 @@ function Cs() {
       value: null
     }
   }));
-  let _n = !0, wt = !0, wn = !1, yt = !0, oe = !1, ge = !0, be = !1, xt = !1, Ke = null, Qe = null, Tt = !1, Se = !1, Je = !1, et = !1, yn = !0, xn = !1;
+  let _n = !0, wt = !0, wn = !1, yt = !0, oe = !1, ge = !0, be = !1, xt = !1, Ke = null, Qe = null, Tt = !1, Ee = !1, Je = !1, et = !1, yn = !0, xn = !1;
   const Tn = "user-content-";
-  let Et = !0, St = !1, ke = null, ve = {}, _e = null;
-  const En = S({}, [
+  let St = !0, Et = !1, ke = null, ve = {}, _e = null;
+  const Sn = E({}, [
     "annotation-xml",
     "audio",
     "colgroup",
@@ -2569,8 +2571,8 @@ function Cs() {
     "video",
     "xmp"
   ]);
-  let Sn = null;
-  const vn = S({}, [
+  let En = null;
+  const vn = E({}, [
     "audio",
     "video",
     "img",
@@ -2579,7 +2581,7 @@ function Cs() {
     "track"
   ]);
   let An = null;
-  const Rn = S({}, [
+  const Rn = E({}, [
     "alt",
     "class",
     "for",
@@ -2596,7 +2598,7 @@ function Cs() {
     "xmlns"
   ]), tt = "http://www.w3.org/1998/Math/MathML", nt = "http://www.w3.org/2000/svg", se = "http://www.w3.org/1999/xhtml";
   let Ae = se, vt = !1, At = null;
-  const qs = S({}, [
+  const qs = E({}, [
     tt,
     nt,
     se
@@ -2607,10 +2609,10 @@ function Cs() {
     "ms",
     "mtext"
   ]);
-  let Rt = S({}, Ln);
+  let Rt = E({}, Ln);
   const On = N(["annotation-xml"]);
-  let Lt = S({}, On);
-  const Hs = S({}, [
+  let Lt = E({}, On);
+  const Hs = E({}, [
     "title",
     "style",
     "font",
@@ -2628,32 +2630,32 @@ function Cs() {
     (!i || typeof i != "object") && (i = {}), i = G(i), Fe = Gs.indexOf(i.PARSER_MEDIA_TYPE) === -1 ? Ys : i.PARSER_MEDIA_TYPE, P = Fe === "application/xhtml+xml" ? Bt : we, R = de(i, "ALLOWED_TAGS", kt, { transform: P }), L = de(i, "ALLOWED_ATTR", _t, { transform: P }), At = de(i, "ALLOWED_NAMESPACES", qs, { transform: Bt }), An = de(i, "ADD_URI_SAFE_ATTR", Rn, {
       transform: P,
       base: Rn
-    }), Sn = de(i, "ADD_DATA_URI_TAGS", vn, {
+    }), En = de(i, "ADD_DATA_URI_TAGS", vn, {
       transform: P,
       base: vn
-    }), _e = de(i, "FORBID_CONTENTS", En, { transform: P }), ze = de(i, "FORBID_TAGS", G({}), { transform: P }), kn = de(i, "FORBID_ATTR", G({}), { transform: P }), ve = H(i, "USE_PROFILES") ? i.USE_PROFILES && typeof i.USE_PROFILES == "object" ? G(i.USE_PROFILES) : i.USE_PROFILES : !1, _n = i.ALLOW_ARIA_ATTR !== !1, wt = i.ALLOW_DATA_ATTR !== !1, wn = i.ALLOW_UNKNOWN_PROTOCOLS || !1, yt = i.ALLOW_SELF_CLOSE_IN_ATTR !== !1, oe = i.SAFE_FOR_TEMPLATES || !1, ge = i.SAFE_FOR_XML !== !1, be = i.WHOLE_DOCUMENT || !1, Se = i.RETURN_DOM || !1, Je = i.RETURN_DOM_FRAGMENT || !1, et = i.RETURN_TRUSTED_TYPE || !1, Tt = i.FORCE_BODY || !1, yn = i.SANITIZE_DOM !== !1, xn = i.SANITIZE_NAMED_PROPS || !1, Et = i.KEEP_CONTENT !== !1, St = i.IN_PLACE || !1, bn = Ti(i.ALLOWED_URI_REGEXP) ? i.ALLOWED_URI_REGEXP : us, Ae = typeof i.NAMESPACE == "string" ? i.NAMESPACE : se, Rt = Xt(i, "MATHML_TEXT_INTEGRATION_POINTS", () => S({}, Ln)), Lt = Xt(i, "HTML_INTEGRATION_POINTS", () => S({}, On));
+    }), _e = de(i, "FORBID_CONTENTS", Sn, { transform: P }), ze = de(i, "FORBID_TAGS", G({}), { transform: P }), kn = de(i, "FORBID_ATTR", G({}), { transform: P }), ve = H(i, "USE_PROFILES") ? i.USE_PROFILES && typeof i.USE_PROFILES == "object" ? G(i.USE_PROFILES) : i.USE_PROFILES : !1, _n = i.ALLOW_ARIA_ATTR !== !1, wt = i.ALLOW_DATA_ATTR !== !1, wn = i.ALLOW_UNKNOWN_PROTOCOLS || !1, yt = i.ALLOW_SELF_CLOSE_IN_ATTR !== !1, oe = i.SAFE_FOR_TEMPLATES || !1, ge = i.SAFE_FOR_XML !== !1, be = i.WHOLE_DOCUMENT || !1, Ee = i.RETURN_DOM || !1, Je = i.RETURN_DOM_FRAGMENT || !1, et = i.RETURN_TRUSTED_TYPE || !1, Tt = i.FORCE_BODY || !1, yn = i.SANITIZE_DOM !== !1, xn = i.SANITIZE_NAMED_PROPS || !1, St = i.KEEP_CONTENT !== !1, Et = i.IN_PLACE || !1, bn = Ti(i.ALLOWED_URI_REGEXP) ? i.ALLOWED_URI_REGEXP : us, Ae = typeof i.NAMESPACE == "string" ? i.NAMESPACE : se, Rt = Xt(i, "MATHML_TEXT_INTEGRATION_POINTS", () => E({}, Ln)), Lt = Xt(i, "HTML_INTEGRATION_POINTS", () => E({}, On));
     const l = Xt(i, "CUSTOM_ELEMENT_HANDLING", () => Ie(null));
-    if (ne = Ie(null), H(l, "tagNameCheck") && Cn(l.tagNameCheck) && (ne.tagNameCheck = l.tagNameCheck), H(l, "attributeNameCheck") && Cn(l.attributeNameCheck) && (ne.attributeNameCheck = l.attributeNameCheck), H(l, "allowCustomizedBuiltInElements") && typeof l.allowCustomizedBuiltInElements == "boolean" && (ne.allowCustomizedBuiltInElements = l.allowCustomizedBuiltInElements), F(ne), oe && (wt = !1), Je && (Se = !0), ve && (R = S({}, os), L = Ie(null), ve.html === !0 && (S(R, as), S(L, ls)), ve.svg === !0 && (S(R, qt), S(L, Yt), S(L, lt)), ve.svgFilters === !0 && (S(R, Ht), S(L, Yt), S(L, lt)), ve.mathMl === !0 && (S(R, Gt), S(L, cs), S(L, lt))), ue.tagCheck = null, ue.attributeCheck = null, H(i, "ADD_TAGS") && (typeof i.ADD_TAGS == "function" ? ue.tagCheck = i.ADD_TAGS : De(i.ADD_TAGS) && (R === kt && (R = G(R)), S(R, i.ADD_TAGS, P))), H(i, "ADD_ATTR") && (typeof i.ADD_ATTR == "function" ? ue.attributeCheck = i.ADD_ATTR : De(i.ADD_ATTR) && (L === _t && (L = G(L)), S(L, i.ADD_ATTR, P))), H(i, "ADD_FORBID_CONTENTS") && De(i.ADD_FORBID_CONTENTS) && (_e === En && (_e = G(_e)), S(_e, i.ADD_FORBID_CONTENTS, P)), Et && (R["#text"] = !0), be && S(R, [
+    if (ne = Ie(null), H(l, "tagNameCheck") && Cn(l.tagNameCheck) && (ne.tagNameCheck = l.tagNameCheck), H(l, "attributeNameCheck") && Cn(l.attributeNameCheck) && (ne.attributeNameCheck = l.attributeNameCheck), H(l, "allowCustomizedBuiltInElements") && typeof l.allowCustomizedBuiltInElements == "boolean" && (ne.allowCustomizedBuiltInElements = l.allowCustomizedBuiltInElements), F(ne), oe && (wt = !1), Je && (Ee = !0), ve && (R = E({}, os), L = Ie(null), ve.html === !0 && (E(R, as), E(L, ls)), ve.svg === !0 && (E(R, qt), E(L, Yt), E(L, lt)), ve.svgFilters === !0 && (E(R, Ht), E(L, Yt), E(L, lt)), ve.mathMl === !0 && (E(R, Gt), E(L, cs), E(L, lt))), ue.tagCheck = null, ue.attributeCheck = null, H(i, "ADD_TAGS") && (typeof i.ADD_TAGS == "function" ? ue.tagCheck = i.ADD_TAGS : De(i.ADD_TAGS) && (R === kt && (R = G(R)), E(R, i.ADD_TAGS, P))), H(i, "ADD_ATTR") && (typeof i.ADD_ATTR == "function" ? ue.attributeCheck = i.ADD_ATTR : De(i.ADD_ATTR) && (L === _t && (L = G(L)), E(L, i.ADD_ATTR, P))), H(i, "ADD_FORBID_CONTENTS") && De(i.ADD_FORBID_CONTENTS) && (_e === Sn && (_e = G(_e)), E(_e, i.ADD_FORBID_CONTENTS, P)), St && (R["#text"] = !0), be && E(R, [
       "html",
       "head",
       "body"
-    ]), R.table && (S(R, ["tbody"]), delete ze.tbody), i.TRUSTED_TYPES_POLICY) {
+    ]), R.table && (E(R, ["tbody"]), delete ze.tbody), i.TRUSTED_TYPES_POLICY) {
       if (typeof i.TRUSTED_TYPES_POLICY.createHTML != "function") throw ce('TRUSTED_TYPES_POLICY configuration option must provide a "createHTML" hook.');
       if (typeof i.TRUSTED_TYPES_POLICY.createScriptURL != "function") throw ce('TRUSTED_TYPES_POLICY configuration option must provide a "createScriptURL" hook.');
       const h = j;
       j = i.TRUSTED_TYPES_POLICY;
       try {
-        me = Ee("");
+        me = Se("");
       } catch (p) {
         throw j = h, p;
       }
-    } else i.TRUSTED_TYPES_POLICY === null ? (j = void 0, me = "") : (j === void 0 && (j = Is()), j && typeof me == "string" && (me = Ee("")));
+    } else i.TRUSTED_TYPES_POLICY === null ? (j = void 0, me = "") : (j === void 0 && (j = Is()), j && typeof me == "string" && (me = Se("")));
     N && N(i), Re = i;
-  }, Pn = S({}, [
+  }, Pn = E({}, [
     ...qt,
     ...Ht,
-    ...Ei
-  ]), In = S({}, [...Gt, ...Si]), Xs = function(i, l, h) {
+    ...Si
+  ]), In = E({}, [...Gt, ...Ei]), Xs = function(i, l, h) {
     return l.namespaceURI === se ? i === "svg" : l.namespaceURI === tt ? i === "svg" && (h === "annotation-xml" || Rt[h]) : !!Pn[i];
   }, Zs = function(i, l, h) {
     return l.namespaceURI === se ? i === "math" : l.namespaceURI === nt ? i === "math" && Lt[h] : !!In[i];
@@ -2712,7 +2714,7 @@ function Cs() {
       }
     }
     if (i === "is")
-      if (Se || Je) try {
+      if (Ee || Je) try {
         he(l);
       } catch {
       }
@@ -2814,7 +2816,7 @@ function Cs() {
       h = y && y[0];
     }
     Fe === "application/xhtml+xml" && Ae === se && (i = '<html xmlns="http://www.w3.org/1999/xhtml"><head></head><body>' + i + "</body></html>");
-    const p = j ? Ee(i) : i;
+    const p = j ? Se(i) : i;
     if (Ae === se) try {
       l = new g().parseFromString(p, Fe);
     } catch {
@@ -2880,7 +2882,7 @@ function Cs() {
     return !1;
   }, ar = function(i, l, h) {
     if (!ze[l] && jn(l) && it(ne.tagNameCheck, l)) return !1;
-    if (Et && !_e[l] && !_e[we(l)]) {
+    if (St && !_e[l] && !_e[we(l)]) {
       const p = D(i), _ = $(i);
       if (_ && p) {
         const y = _.length;
@@ -2894,7 +2896,7 @@ function Cs() {
   }, Wn = function(i, l, h, p) {
     return i.length === 0 ? l : l === h || l === p ? G(l) : l;
   }, Oe = function(i, l) {
-    return i === l || D(i) !== null ? !1 : (St && It(i), !0);
+    return i === l || D(i) !== null ? !1 : (Et && It(i), !0);
   }, Nt = function(i, l) {
     if (sr(i), K(A.beforeSanitizeElements, i, null), Oe(i, l)) return !0;
     if (rt(i))
@@ -2920,8 +2922,8 @@ function Cs() {
   }, Un = function(i, l, h) {
     if (kn[l] || Nn(l, i) || yn && (l === "id" || l === "name") && (h in t || h in Vs)) return !1;
     const p = L[l] || ue.attributeCheck instanceof Function && ue.attributeCheck(l, i);
-    return wt && z(Ws, l) || _n && z(Us, l) ? !0 : p ? An[l] || z(bn, Ge(h, gn, "")) || (l === "src" || l === "xlink:href" || l === "href") && i !== "script" && ss(h, "data:") === 0 && Sn[i] || wn && !z(js, Ge(h, gn, "")) ? !0 : !h : jn(i) && it(ne.tagNameCheck, i) && it(ne.attributeNameCheck, l, i) || l === "is" && ne.allowCustomizedBuiltInElements && it(ne.tagNameCheck, h);
-  }, or = S({}, [
+    return wt && z(Ws, l) || _n && z(Us, l) ? !0 : p ? An[l] || z(bn, Ge(h, gn, "")) || (l === "src" || l === "xlink:href" || l === "href") && i !== "script" && ss(h, "data:") === 0 && En[i] || wn && !z(js, Ge(h, gn, "")) ? !0 : !h : jn(i) && it(ne.tagNameCheck, i) && it(ne.attributeNameCheck, l, i) || l === "is" && ne.allowCustomizedBuiltInElements && it(ne.tagNameCheck, h);
+  }, or = E({}, [
     "annotation-xml",
     "color-profile",
     "font-face",
@@ -2935,7 +2937,7 @@ function Cs() {
   }, lr = function(i, l, h, p) {
     if (j && typeof f == "object" && typeof f.getAttributeType == "function" && !h) switch (f.getAttributeType(i, l)) {
       case "TrustedHTML":
-        return Ee(p);
+        return Se(p);
       case "TrustedScriptURL":
         return Ps(p);
     }
@@ -3039,7 +3041,7 @@ function Cs() {
       throw ce("dirty is not a string, aborting");
     if (!e.isSupported) return m;
     xt ? (R = Ke, L = Qe) : Ot(i), (A.uponSanitizeElement.length > 0 || A.uponSanitizeAttribute.length > 0) && (R = G(R)), A.uponSanitizeAttribute.length > 0 && (L = G(L)), e.removed = [];
-    const y = St && typeof m != "string" && We(m);
+    const y = Et && typeof m != "string" && We(m);
     let x = [];
     const M = ke;
     if (y) {
@@ -3056,8 +3058,8 @@ function Cs() {
     } else if (We(m))
       l = zn("<!---->"), h = l.ownerDocument.importNode(m, !0), h.nodeType === I.element && h.nodeName === "BODY" || h.nodeName === "HTML" ? l = h : l.appendChild(h), Ft(l);
     else {
-      if (!Se && !oe && !be && m.indexOf("<") === -1) return j && et ? Ee(m) : m;
-      if (l = zn(m), !l) return Se ? null : et ? me : "";
+      if (!Ee && !oe && !be && m.indexOf("<") === -1) return j && et ? Se(m) : m;
+      if (l = zn(m), !l) return Ee ? null : et ? me : "";
     }
     l && Tt && he(l.firstChild);
     const re = y ? m : l;
@@ -3076,7 +3078,7 @@ function Cs() {
       if ($n(m, x)) throw ce("a node selected for removal could not be safely returned; refusing to sanitize in place");
       return oe && $t(m), m;
     }
-    if (Se) {
+    if (Ee) {
       if (oe && $t(l), Je)
         for (_ = Ds.call(l.ownerDocument); l.firstChild; ) _.appendChild(l.firstChild);
       else _ = l;
@@ -3084,7 +3086,7 @@ function Cs() {
     }
     let U = be ? l.outerHTML : l.innerHTML;
     return be && R["!doctype"] && l.ownerDocument && l.ownerDocument.doctype && l.ownerDocument.doctype.name && z(Ii, l.ownerDocument.doctype.name) && (U = "<!DOCTYPE " + l.ownerDocument.doctype.name + `>
-` + U), oe && (U = st(U)), j && et ? Ee(U) : U;
+` + U), oe && (U = st(U)), j && et ? Se(U) : U;
   }, e.setConfig = function() {
     let m = arguments.length > 0 && arguments[0] !== void 0 ? arguments[0] : {};
     Ot(m), xt = !0, Ke = R, Qe = L;
@@ -3461,7 +3463,11 @@ class Vi {
       cancel: async (e) => this.core.requestWasm("cancel_task", (t) => t.cancel_task(e)),
       wait: async (e, t) => await this.core.requestWasm("wait_task", (n) => n.wait_task(e, t))
     });
-    this.options = t, this.core = new br(e, t.renderScale ?? 1), t.defer && this.core.setDeferred(!0, t.revealDuration ?? 150);
+    this.options = t, this.core = new br(e), t.defer && this.core.setDeferred(!0, t.revealDuration ?? 150);
+  }
+  /** Draw the canvas at this multiple of its CSS size; see ViewerCore.setRenderScale. */
+  setRenderScale(e) {
+    this.core.setRenderScale(e);
   }
   async init() {
     const e = await this.core.init({
