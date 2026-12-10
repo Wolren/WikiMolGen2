@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "wikimolgen2-structure-service"
+version = "0.1.0"
+description = "Single-flight Colab structure generation for WikiMolGen 2"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+    "rdkit>=2025.3",
+    "pydantic>=2",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=8", "httpx>=0.27"]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["structure_service*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

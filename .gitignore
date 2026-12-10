@@ -17,6 +17,13 @@ node_modules
 *.log
 .DS_Store
 Thumbs.db
+__pycache__/
+*.egg-info/
+
+# Structure service runtime data
+/server/state
+/server/structures
+/server/.venv
 
 # Internal notes: never publish.
 docs/PATINAE-GAPS.md

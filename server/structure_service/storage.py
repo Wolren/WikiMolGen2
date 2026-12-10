@@ -1,0 +1,42 @@
+"""Structure files on disk: the static cache the app reads."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+#: An InChIKey is 14-10-1 characters of upper case letters and hyphens.
+KEY_PATTERN = re.compile(r"^[A-Z]{14}-[A-Z]{10}-[A-Z]$")
+
+
+class InvalidKey(ValueError):
+    """The key is not an InChIKey, so it cannot name a file."""
+
+
+def check_key(key: str) -> str:
+    if not KEY_PATTERN.match(key):
+        raise InvalidKey(f"not an InChIKey: {key!r}")
+    return key
+
+
+def structure_path(structures_dir: Path, key: str) -> Path:
+    return structures_dir / f"{check_key(key)}.pdb"
+
+
+def read_structure(structures_dir: Path, key: str) -> bytes | None:
+    """The cached PDB, or None when it was never generated."""
+    try:
+        data = structure_path(structures_dir, key).read_bytes()
+    except FileNotFoundError:
+        return None
+    return data or None
+
+
+def write_structure(structures_dir: Path, key: str, data: bytes) -> Path:
+    """Store a PDB atomically, so a reader never sees half a file."""
+    structures_dir.mkdir(parents=True, exist_ok=True)
+    path = structure_path(structures_dir, key)
+    tmp = path.with_suffix(".pdb.tmp")
+    tmp.write_bytes(data)
+    tmp.replace(path)
+    return path
