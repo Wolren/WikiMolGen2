@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
@@ -38,5 +39,27 @@ def write_structure(structures_dir: Path, key: str, data: bytes) -> Path:
     path = structure_path(structures_dir, key)
     tmp = path.with_suffix(".sdf.tmp")
     tmp.write_bytes(data)
+    tmp.replace(path)
+    return path
+
+
+def provenance_path(structures_dir: Path, key: str) -> Path:
+    return structures_dir / f"{check_key(key)}.json"
+
+
+def read_provenance(structures_dir: Path, key: str) -> dict[str, object] | None:
+    """What is known about a cached structure: method, sequence, dates."""
+    try:
+        return json.loads(provenance_path(structures_dir, key).read_text(encoding="utf-8"))
+    except (FileNotFoundError, json.JSONDecodeError):
+        return None
+
+
+def write_provenance(structures_dir: Path, key: str, data: dict[str, object]) -> Path:
+    """Store the provenance beside the structure, atomically."""
+    structures_dir.mkdir(parents=True, exist_ok=True)
+    path = provenance_path(structures_dir, key)
+    tmp = path.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(data, indent=2, sort_keys=True), encoding="utf-8")
     tmp.replace(path)
     return path

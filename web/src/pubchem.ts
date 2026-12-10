@@ -7,7 +7,7 @@
 
 import { HttpError, NetworkError, requestBytes as fetchBytes, requestJson } from "./net.js";
 import { fetchMetadata, type SourceStatus } from "./sources.js";
-import { fetchCachedStructure } from "./structures.js";
+import { describeProvenance, fetchCachedStructure, fetchProvenance } from "./structures.js";
 
 const PUG = "https://pubchem.ncbi.nlm.nih.gov/rest/pug";
 
@@ -151,8 +151,11 @@ export async function loadCompound(identifier: string): Promise<PubChemResult> {
     const cached = inchikey === undefined ? null : await fetchCachedStructure(inchikey);
     if (cached !== null) {
       structure = { name: `${cid}-predicted.sdf`, bytes: cached };
+      const detail =
+        inchikey === undefined ? "" : describeProvenance(await fetchProvenance(inchikey));
       warnings.push(
-        "PubChem has no 3D record for this compound; showing a cached predicted structure.",
+        "PubChem has no 3D record for this compound; showing a cached predicted structure" +
+          `${detail === "" ? "" : ` (${detail})`}.`,
       );
     } else if (two !== null) {
       warnings.push("PubChem has no 3D record for this compound; showing its 2D coordinates.");

@@ -9,6 +9,8 @@ from structure_service.predictor import (
     colabfold_structure,
     embed_structure,
     generate_structure,
+    mean_plddt,
+    pdb_sequence,
     pdb_to_sdf,
     peptide_sequence,
 )
@@ -43,10 +45,10 @@ def test_a_small_molecule_stays_local(monkeypatch):
         raise AssertionError("Colab must not be used for a small molecule")
 
     monkeypatch.setattr("structure_service.predictor.colabfold_structure", refuse)
-    pdb = generate_structure(
+    result = generate_structure(
         GenerationRequest(key="LFQSCWFLJHTTHZ-UHFFFAOYSA-N", smiles="CCO"), Settings()
     )
-    assert Chem.MolFromMolBlock(pdb) is not None
+    assert Chem.MolFromMolBlock(result.structure) is not None
 
 
 def test_no_smiles_is_an_error():
@@ -138,6 +140,30 @@ def test_a_pdb_that_does_not_parse_is_an_error():
         pdb_to_sdf("not a pdb", "YGGFL")
 
 
+def test_a_prediction_for_another_sequence_is_refused():
+    pdb = (
+        "ATOM      1  N   TYR A   1       0.000   0.000   0.000  1.00 50.00           N\n"
+        "ATOM      2  CA  TYR A   1       1.000   0.000   0.000  1.00 50.00           C\n"
+        "ATOM      3  N   GLY A   2       2.000   0.000   0.000  1.00 50.00           N\n"
+    )
+    source = Chem.MolFromPDBBlock(pdb, sanitize=False, removeHs=False)
+    assert pdb_sequence(source) == "YG"
+    # The record is a dipeptide, so a build for a longer sequence must refuse it.
+    with pytest.raises(GenerationError, match="not the requested"):
+        pdb_to_sdf(pdb, "YGGFL")
+
+
+def test_mean_plddt_reads_the_b_factor_column():
+    line = (
+        f"{'ATOM':<6}{1:>5} {'N':>4} {'TYR':>4} A{1:>4}   "
+        f"{0.0:>8.3f}{0.0:>8.3f}{0.0:>8.3f}{1.0:>6.2f}{57.38:>6.2f}"
+        "           N"
+    )
+    assert line[60:66].strip() == "57.38"
+    assert mean_plddt(line + "\n") == pytest.approx(57.38)
+    assert mean_plddt("") is None
+
+
 def test_a_stretched_prediction_bond_is_repaired():
     from rdkit.Chem import AllChem
     from rdkit.Geometry import Point3D
@@ -154,3 +180,4 @@ def test_a_stretched_prediction_bond_is_repaired():
     mol = Chem.MolFromMolBlock(pdb_to_sdf(Chem.MolToPDBBlock(peptide), "YGGFL"), removeHs=False)
     assert mol is not None
     assert _stretched_bonds(mol) == []
+

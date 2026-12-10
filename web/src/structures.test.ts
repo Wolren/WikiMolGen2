@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { structureUrl } from "./structures.js";
+import { provenanceUrl, structureUrl } from "./structures.js";
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -113,5 +113,42 @@ describe("waitForStructure", () => {
     const module = await withService();
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("", { status: 404 })));
     expect(await module.waitForStructure("AAAA-BBBB", { intervalMs: 1, timeoutMs: 0 })).toBeNull();
+  });
+});
+
+
+describe("provenanceUrl", () => {
+  it("sits beside the structure with a json name", () => {
+    expect(provenanceUrl("AAAA-BBBB", "https://example.test/WikiMolGen2/")).toBe(
+      "https://example.test/WikiMolGen2/structures/AAAA-BBBB.json",
+    );
+  });
+});
+
+describe("fetchProvenance", () => {
+  it("reads the record and misses quietly", async () => {
+    const { fetchProvenance } = await import("./structures.js");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ predictor: { method: "colabfold" } }), { status: 200 }),
+      ),
+    );
+    expect((await fetchProvenance("AAAA-BBBB"))?.predictor?.method).toBe("colabfold");
+
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("", { status: 404 })));
+    expect(await fetchProvenance("CCCC-DDDD")).toBeNull();
+  });
+});
+
+describe("describeProvenance", () => {
+  it("names the method, the length and the confidence", async () => {
+    const { describeProvenance } = await import("./structures.js");
+    expect(
+      describeProvenance({
+        predictor: { method: "colabfold", sequence: "YGGFL", mean_plddt: "63.5" },
+      }),
+    ).toBe("colabfold, 5 residues, mean pLDDT 63.5");
+    expect(describeProvenance(null)).toBe("");
   });
 });

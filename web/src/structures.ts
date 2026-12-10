@@ -17,11 +17,50 @@ export function generationAvailable(): boolean {
   return STRUCTURE_API !== "";
 }
 
+/** The page root; the unit tests run without a DOM, where it only has to be absolute. */
+function appRoot(base?: string): string {
+  return base ?? (typeof document === "undefined" ? "http://localhost/" : document.baseURI);
+}
+
 /** The static file a structure is cached at, beside the app. */
 export function structureUrl(inchikey: string, base?: string): string {
-  // The unit tests run without a DOM; there the base only has to be absolute.
-  const root = base ?? (typeof document === "undefined" ? "http://localhost/" : document.baseURI);
-  return new URL(`structures/${inchikey}.sdf`, root).toString();
+  return new URL(`structures/${inchikey}.sdf`, appRoot(base)).toString();
+}
+
+/** The provenance file the service writes beside a structure. */
+export function provenanceUrl(inchikey: string, base?: string): string {
+  return new URL(`structures/${inchikey}.json`, appRoot(base)).toString();
+}
+
+/** What is known about a cached structure, written beside it by the service. */
+export interface StructureProvenance {
+  key?: string;
+  started_at?: string;
+  finished_at?: string;
+  request?: Record<string, string | number>;
+  /** Method, sequence, mean pLDDT: the facts the predictor recorded. */
+  predictor?: Record<string, string>;
+}
+
+/** Read the provenance beside a cached structure, or `null` when none ships. */
+export async function fetchProvenance(inchikey: string): Promise<StructureProvenance | null> {
+  try {
+    const response = await fetch(provenanceUrl(inchikey), { cache: "no-cache" });
+    if (!response.ok) return null;
+    return (await response.json()) as StructureProvenance;
+  } catch {
+    return null;
+  }
+}
+
+/** One line describing a cached structure, for the status line. */
+export function describeProvenance(provenance: StructureProvenance | null): string {
+  const details = provenance?.predictor ?? {};
+  const parts: string[] = [];
+  if (details.method) parts.push(details.method);
+  if (details.sequence) parts.push(`${details.sequence.length} residues`);
+  if (details.mean_plddt) parts.push(`mean pLDDT ${details.mean_plddt}`);
+  return parts.join(", ");
 }
 
 /** A generation request: what the service needs to rebuild the structure. */

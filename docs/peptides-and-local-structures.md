@@ -28,7 +28,9 @@ empty.
 When PubChem has no 3D record, the app does three things in order:
 
 1. It looks for a cached prediction at `structures/<InChIKey>.sdf` beside the
-   app. A file there is loaded instead of the flat 2D record.
+   app. A file there is loaded instead of the flat 2D record, and the status
+   line names what a sibling `<InChIKey>.json` records: the method, the sequence
+   length and the mean pLDDT.
 2. If there is none, it shows the **Generate on Colab** row. The button asks the
    structure service for a prediction. One job runs at a time and there is no
    queue: a second request is refused.

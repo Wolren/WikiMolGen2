@@ -10,13 +10,41 @@ from rdkit import Chem
 from rdkit.Chem import AllChem
 from rdkit.Geometry import Point3D
 
-from structure_service.models import GenerationRequest
+from structure_service.models import GenerationRequest, GenerationResult
 from structure_service.settings import Settings
 
 #: Bond length used to place an atom the prediction does not have.
 FALLBACK_BOND = 1.25
 #: A bond longer than this multiple of the two covalent radii is a geometry fault.
 LONG_BOND_RATIO = 1.3
+
+#: Three-letter residue names to one letter, for checking a prediction's sequence.
+_THREE_TO_ONE = {
+    "ALA": "A", "ARG": "R", "ASN": "N", "ASP": "D", "CYS": "C",
+    "GLN": "Q", "GLU": "E", "GLY": "G", "HIS": "H", "ILE": "I",
+    "LEU": "L", "LYS": "K", "MET": "M", "PHE": "F", "PRO": "P",
+    "SER": "S", "THR": "T", "TRP": "W", "TYR": "Y", "VAL": "V",
+}
+
+
+def pdb_sequence(mol: Chem.Mol) -> str | None:
+    """The one-letter sequence of a PDB molecule, or None if a residue is unknown.
+
+    Read from residue names, not coordinates, so it can be compared with the
+    sequence a structure was supposed to be predicted from.
+    """
+    by_number: dict[int, str] = {}
+    for atom in mol.GetAtoms():
+        info = atom.GetPDBResidueInfo()
+        if info is None:
+            continue
+        letter = _THREE_TO_ONE.get(info.GetResidueName().strip().upper())
+        if letter is None:
+            return None
+        by_number.setdefault(info.GetResidueNumber(), letter)
+    if not by_number:
+        return None
+    return "".join(by_number[number] for number in sorted(by_number))
 
 #: Below this many residues ETKDG is faster, and a short peptide embeds reliably.
 MIN_COLAB_RESIDUES = 10
@@ -113,7 +141,7 @@ def peptide_sequence(mol: Chem.Mol) -> str | None:
     return sequence if len(sequence) == len(fragments) else None
 
 
-def generate_structure(request: GenerationRequest, settings: Settings) -> str:
+def generate_structure(request: GenerationRequest, settings: Settings) -> GenerationResult:
     """An SDF for the request, by the cheapest route that can work."""
     if not request.smiles:
         raise GenerationError("the request carries no SMILES")
@@ -124,8 +152,25 @@ def generate_structure(request: GenerationRequest, settings: Settings) -> str:
     if sequence is not None and len(sequence) >= MIN_COLAB_RESIDUES:
         # The page renders SDF records, so a predicted PDB is rebuilt with real
         # bond orders and hydrogens before it is cached.
-        return pdb_to_sdf(colabfold_structure(sequence, settings), sequence)
-    return embed_structure(mol)
+        pdb = colabfold_structure(sequence, settings)
+        provenance = {"method": "colabfold", "sequence": sequence}
+        confidence = mean_plddt(pdb)
+        if confidence is not None:
+            provenance["mean_plddt"] = f"{confidence:.1f}"
+        return GenerationResult(pdb_to_sdf(pdb, sequence), provenance)
+    return GenerationResult(embed_structure(mol), {"method": "rdkit-etkdg"})
+
+
+def mean_plddt(pdb_text: str) -> float | None:
+    """Mean confidence from a predicted PDB's B-factor column, or None."""
+    values = []
+    for line in pdb_text.splitlines():
+        if line.startswith(("ATOM", "HETATM")) and len(line) >= 66:
+            try:
+                values.append(float(line[60:66]))
+            except ValueError:
+                continue
+    return sum(values) / len(values) if values else None
 
 
 def pdb_to_sdf(pdb_text: str, sequence: str) -> str:
@@ -137,6 +182,11 @@ def pdb_to_sdf(pdb_text: str, sequence: str) -> str:
     source = Chem.MolFromPDBBlock(pdb_text, sanitize=False, removeHs=False)
     if source is None or source.GetNumConformers() == 0:
         raise GenerationError("the predicted PDB does not parse")
+    found = pdb_sequence(source)
+    if found is not None and found != sequence:
+        # A prediction for another sequence would be rebuilt onto the wrong
+        # molecule, which is how a figure once got a wrong residue.
+        raise GenerationError(f"the prediction is {found}, not the requested {sequence}")
     source_conf = source.GetConformer()
     by_name = {}
     for atom in source.GetAtoms():

@@ -1,0 +1,15 @@
+{
+  "finished_at": "2026-12-10T12:12:55+00:00",
+  "key": "VPZXNPNLCOYTOT-MBGMINRZSA-N",
+  "predictor": {
+    "mean_plddt": "63.5",
+    "method": "colabfold",
+    "sequence": "YGGFLRRIRPKLKWDNQKRYGGFLRRQFKVVT"
+  },
+  "request": {
+    "cid": 155817447,
+    "name": "Big dynorphin"
+  },
+  "started_at": "2026-12-10T12:08:31+00:00",
+  "status": "done"
+}

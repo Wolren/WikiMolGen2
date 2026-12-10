@@ -4,6 +4,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from structure_service.app import create_app
+from structure_service.models import GenerationResult
 from structure_service.settings import Settings
 
 KEY = "LFQSCWFLJHTTHZ-UHFFFAOYSA-N"
@@ -27,18 +28,18 @@ def wait_for_structure(client: TestClient, key: str, timeout_s: float = 5.0):
 
 
 def test_health_answers(tmp_path):
-    with client_for(tmp_path, lambda _request: PDB) as client:
+    with client_for(tmp_path, lambda _request: GenerationResult(PDB)) as client:
         assert client.get("/api/health").json() == {"ok": True}
 
 
 def test_a_bad_key_is_rejected(tmp_path):
-    with client_for(tmp_path, lambda _request: PDB) as client:
+    with client_for(tmp_path, lambda _request: GenerationResult(PDB)) as client:
         response = client.post("/api/generate", json={"key": "../../secret"})
         assert response.status_code == 422
 
 
 def test_the_full_cycle(tmp_path):
-    with client_for(tmp_path, lambda _request: PDB) as client:
+    with client_for(tmp_path, lambda _request: GenerationResult(PDB)) as client:
         assert client.get(f"/structures/{KEY}.sdf").status_code == 404
         started = client.post(
             "/api/generate", json={"key": KEY, "smiles": "CC(=O)NC1=CC=CC=C1O"}
@@ -63,9 +64,9 @@ def test_the_full_cycle(tmp_path):
 def test_a_second_request_is_refused_while_one_runs(tmp_path):
     gate = threading.Event()
 
-    def runner(_request) -> str:
+    def runner(_request) -> GenerationResult:
         gate.wait(5)
-        return PDB
+        return GenerationResult(PDB)
 
     with client_for(tmp_path, runner) as client:
         assert client.post("/api/generate", json={"key": KEY}).json() == {"status": "started"}
@@ -77,7 +78,7 @@ def test_a_second_request_is_refused_while_one_runs(tmp_path):
 
 
 def test_a_failed_job_is_visible_in_the_status(tmp_path):
-    def runner(_request) -> str:
+    def runner(_request) -> GenerationResult:
         raise RuntimeError("the Colab run passed 1800 s")
 
     with client_for(tmp_path, runner) as client:
@@ -94,5 +95,6 @@ def test_a_failed_job_is_visible_in_the_status(tmp_path):
 
 
 def test_a_non_key_path_is_not_served(tmp_path):
-    with client_for(tmp_path, lambda _request: PDB) as client:
+    with client_for(tmp_path, lambda _request: GenerationResult(PDB)) as client:
         assert client.get("/structures/notakey.sdf").status_code == 404
+

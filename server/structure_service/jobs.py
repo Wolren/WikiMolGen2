@@ -13,8 +13,8 @@ from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
-from structure_service.models import GenerationRequest
-from structure_service.storage import read_structure, write_structure
+from structure_service.models import GenerationRequest, GenerationResult
+from structure_service.storage import read_structure, write_provenance, write_structure
 
 
 class BusyError(Exception):
@@ -31,8 +31,8 @@ class JobRecord:
     error: str | None = None
 
 
-#: Builds a PDB from a request; raises anything on failure.
-Runner = Callable[[GenerationRequest], str]
+#: Builds a structure from a request; raises anything on failure.
+Runner = Callable[[GenerationRequest], GenerationResult]
 
 
 def _now() -> str:
@@ -81,8 +81,28 @@ class JobManager:
     async def _run(self, request: GenerationRequest) -> None:
         started = self._record.started_at if self._record is not None else _now()
         try:
-            pdb = await asyncio.to_thread(self._runner, request)
-            write_structure(self._structures_dir, request.key, pdb.encode())
+            result = await asyncio.to_thread(self._runner, request)
+            write_structure(self._structures_dir, request.key, result.structure.encode())
+            write_provenance(
+                self._structures_dir,
+                request.key,
+                {
+                    "key": request.key,
+                    "status": "done",
+                    "started_at": started,
+                    "finished_at": _now(),
+                    "request": {
+                        name: value
+                        for name, value in (
+                            ("smiles", request.smiles),
+                            ("cid", request.cid),
+                            ("name", request.name),
+                        )
+                        if value is not None
+                    },
+                    "predictor": result.provenance,
+                },
+            )
             self._record = JobRecord(
                 key=request.key, status="done", started_at=started, finished_at=_now()
             )

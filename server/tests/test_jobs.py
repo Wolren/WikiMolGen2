@@ -5,8 +5,8 @@ import threading
 import pytest
 
 from structure_service.jobs import BusyError, JobManager
-from structure_service.models import GenerationRequest
-from structure_service.storage import read_structure, write_structure
+from structure_service.models import GenerationRequest, GenerationResult
+from structure_service.storage import read_provenance, read_structure, write_structure
 
 KEY = "LFQSCWFLJHTTHZ-UHFFFAOYSA-N"
 OTHER = "RGVVBRKBRYZSWJ-UHFFFAOYSA-N"
@@ -19,10 +19,13 @@ class Gate:
         self.opened = threading.Event()
         self.calls: list[str | None] = []
 
-    def __call__(self, request: GenerationRequest) -> str:
+    def __call__(self, request: GenerationRequest) -> GenerationResult:
         self.calls.append(request.smiles)
         self.opened.wait(5)
-        return "ATOM      1  N   TYR A   1      0.000   0.000   0.000\n"
+        return GenerationResult(
+            "ATOM      1  N   TYR A   1      0.000   0.000   0.000\n",
+            {"method": "test"},
+        )
 
 
 def test_a_second_request_is_refused_not_queued(tmp_path):
@@ -56,7 +59,7 @@ def test_a_cached_structure_short_circuits(tmp_path):
 
 
 def test_a_failure_is_recorded_and_stores_nothing(tmp_path):
-    def runner(_request: GenerationRequest) -> str:
+    def runner(_request: GenerationRequest) -> GenerationResult:
         raise RuntimeError("the Colab run passed 1800 s")
 
     async def scenario():
@@ -84,7 +87,9 @@ def test_a_restart_marks_the_running_job_failed(tmp_path):
             }
         )
     )
-    jobs = JobManager(state, tmp_path / "structures", lambda _request: "ATOM\n")
+    jobs = JobManager(
+        state, tmp_path / "structures", lambda _request: GenerationResult("ATOM\n")
+    )
     assert jobs.busy is False
     assert jobs.record is not None
     assert jobs.record.status == "failed"
@@ -93,12 +98,30 @@ def test_a_restart_marks_the_running_job_failed(tmp_path):
 
 def test_the_last_job_survives_a_new_manager(tmp_path):
     async def scenario():
-        jobs = JobManager(tmp_path / "state", tmp_path / "structures", lambda _r: "ATOM\n")
+        jobs = JobManager(tmp_path / "state", tmp_path / "structures", lambda _r: GenerationResult("ATOM\n"))
         await jobs.submit(GenerationRequest(key=KEY))
         return await jobs.wait()
 
     asyncio.run(scenario())
-    reloaded = JobManager(tmp_path / "state", tmp_path / "structures", lambda _r: "ATOM\n")
+    reloaded = JobManager(tmp_path / "state", tmp_path / "structures", lambda _r: GenerationResult("ATOM\n"))
     assert reloaded.record is not None
     assert reloaded.record.status == "done"
     assert reloaded.busy is False
+
+def test_a_finished_job_writes_provenance_beside_the_structure(tmp_path):
+    def runner(_request: GenerationRequest) -> GenerationResult:
+        return GenerationResult("ATOM\n", {"method": "colabfold", "sequence": "YGGFL"})
+
+    async def scenario():
+        jobs = JobManager(tmp_path / "state", tmp_path / "structures", runner)
+        await jobs.submit(GenerationRequest(key=KEY, smiles="CCO", name="ethanol"))
+        return await jobs.wait()
+
+    record = asyncio.run(scenario())
+    assert record.status == "done"
+    saved = read_provenance(tmp_path / "structures", KEY)
+    assert saved is not None
+    assert saved["key"] == KEY
+    assert saved["predictor"] == {"method": "colabfold", "sequence": "YGGFL"}
+    assert saved["request"] == {"smiles": "CCO", "name": "ethanol"}
+
