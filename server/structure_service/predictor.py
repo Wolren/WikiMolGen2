@@ -8,9 +8,13 @@ from importlib import resources
 
 from rdkit import Chem
 from rdkit.Chem import AllChem
+from rdkit.Geometry import Point3D
 
 from structure_service.models import GenerationRequest
 from structure_service.settings import Settings
+
+#: Bond length used to place an atom the prediction does not have.
+FALLBACK_BOND = 1.25
 
 #: Below this many residues ETKDG is faster, and a short peptide embeds reliably.
 MIN_COLAB_RESIDUES = 10
@@ -132,34 +136,70 @@ def pdb_to_sdf(pdb_text: str, sequence: str) -> str:
     if source is None or source.GetNumConformers() == 0:
         raise GenerationError("the predicted PDB does not parse")
     source_conf = source.GetConformer()
-    positions = {}
+    by_name = {}
     for atom in source.GetAtoms():
         info = atom.GetPDBResidueInfo()
         if info is None:
             continue
-        positions[(info.GetResidueNumber(), info.GetName().strip())] = source_conf.GetAtomPosition(
+        by_name[(info.GetResidueNumber(), info.GetName().strip())] = source_conf.GetAtomPosition(
             atom.GetIdx()
         )
 
     reference = Chem.MolFromSequence(sequence)
     if reference is None:
         raise GenerationError("the sequence does not build a molecule")
-    conf = Chem.Conformer(reference.GetNumAtoms())
-    matched = 0
+    positions = {}
     for atom in reference.GetAtoms():
         info = atom.GetPDBResidueInfo()
-        position = positions.get((info.GetResidueNumber(), info.GetName().strip()))
-        if position is not None:
-            conf.SetAtomPosition(atom.GetIdx(), position)
-            matched += 1
-    if matched < reference.GetNumAtoms() // 2:
+        found = by_name.get((info.GetResidueNumber(), info.GetName().strip()))
+        if found is not None:
+            positions[atom.GetIdx()] = found
+    if len(positions) < reference.GetNumAtoms() // 2:
         raise GenerationError(
-            f"the prediction matches {matched} of {reference.GetNumAtoms()} atoms"
+            f"the prediction matches {len(positions)} of {reference.GetNumAtoms()} atoms"
         )
+
+    positions = _place_missing(reference, positions)
+    conf = Chem.Conformer(reference.GetNumAtoms())
+    for index, position in positions.items():
+        conf.SetAtomPosition(index, position)
     reference.AddConformer(conf)
+
     with_hydrogens = Chem.AddHs(reference, addCoords=True)
     Chem.AssignStereochemistryFrom3D(with_hydrogens)
     return Chem.MolToMolBlock(with_hydrogens)
+
+
+def _place_missing(reference: Chem.Mol, positions: dict[int, Point3D]) -> dict[int, Point3D]:
+    """Place every atom the prediction lacks near its neighbours.
+
+    Leaving them at the origin draws bonds across the whole molecule.
+    """
+    for atom in reference.GetAtoms():
+        index = atom.GetIdx()
+        if index in positions:
+            continue
+        anchored = [n.GetIdx() for n in atom.GetNeighbors() if n in positions]
+        if not anchored:
+            centroid = [sum(p[axis] for p in positions.values()) / max(1, len(positions)) for axis in range(3)]
+            positions[index] = Point3D(*centroid)
+            continue
+        anchor = anchored[0]
+        base = positions[anchor]
+        away = [0.0, 0.0, 0.0]
+        for other in reference.GetAtomWithIdx(anchor).GetNeighbors():
+            other_pos = positions.get(other.GetIdx())
+            if other_pos is None or other.GetIdx() == index:
+                continue
+            for axis in range(3):
+                away[axis] += base[axis] - other_pos[axis]
+        length = sum(value * value for value in away) ** 0.5
+        if length < 1e-6:
+            away, length = [1.0, 0.0, 0.0], 1.0
+        positions[index] = Point3D(
+            *(base[axis] + FALLBACK_BOND * away[axis] / length for axis in range(3))
+        )
+    return positions
 
 
 def embed_structure(mol: Chem.Mol) -> str:

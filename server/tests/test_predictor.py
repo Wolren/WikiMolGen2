@@ -110,6 +110,29 @@ def test_a_predicted_pdb_is_rebuilt_with_real_chemistry():
     assert mol.GetNumBonds() > reference.GetNumBonds()
 
 
+def test_an_atom_the_prediction_lacks_is_never_left_at_the_origin():
+    from rdkit.Chem import AllChem
+
+    embedded = Chem.AddHs(Chem.MolFromSequence("YGGFL"))
+    AllChem.EmbedMolecule(embedded, randomSeed=7)
+    lines = Chem.MolToPDBBlock(embedded).splitlines()
+    # Drop the last atom line: the conversion must place it, not stack it on 0,0,0.
+    last_atom = max(i for i, line in enumerate(lines) if line.startswith(("ATOM", "HETATM")))
+    truncated = "\n".join(lines[:last_atom] + lines[last_atom + 1 :])
+
+    mol = Chem.MolFromMolBlock(pdb_to_sdf(truncated, "YGGFL"), removeHs=False)
+    assert mol is not None
+    conf = mol.GetConformer()
+    assert all(conf.GetAtomPosition(atom.GetIdx()).Length() > 0.01 for atom in mol.GetAtoms())
+    longest = max(
+        conf.GetAtomPosition(bond.GetBeginAtomIdx()).Distance(
+            conf.GetAtomPosition(bond.GetEndAtomIdx())
+        )
+        for bond in mol.GetBonds()
+    )
+    assert longest < 2.0
+
+
 def test_a_pdb_that_does_not_parse_is_an_error():
     with pytest.raises(GenerationError, match="does not parse"):
         pdb_to_sdf("not a pdb", "YGGFL")
