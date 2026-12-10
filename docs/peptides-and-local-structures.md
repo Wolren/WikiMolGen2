@@ -23,6 +23,23 @@ Nothing is uploaded. The file is read in the browser, and no metadata lookup run
 for it, so the infobox fields that PubChem, Wikidata and Wikipedia would fill stay
 empty.
 
+## Predicted structures in the app
+
+When PubChem has no 3D record, the app does three things in order:
+
+1. It looks for a cached prediction at `structures/<InChIKey>.pdb` beside the
+   app. A file there is loaded instead of the flat 2D record.
+2. If there is none, it shows the **Generate on Colab** row. The button asks the
+   structure service for a prediction. One job runs at a time and there is no
+   queue: a second request is refused.
+3. The service writes the finished PDB to its cache, and the figure appears
+   without a reload of the page.
+
+The service is optional. Without a configured service the row explains that
+the deployment has none, and the cached structures that ship with the site
+still work. The service and its deployment notes are in
+[`server/README.md`](../server/README.md).
+
 ## Getting a PDB for a peptide
 
 Use one of these when the peptide has no 3D record:

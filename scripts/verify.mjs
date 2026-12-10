@@ -2678,6 +2678,38 @@ else {
   console.log(`local file: ${JSON.stringify(localFile)}`);
 }
 
+// 3a7. A compound PubChem has no 3D record for takes its cached predicted structure.
+await evaluate(
+  session,
+  `(() => {
+     const input = document.getElementById('identifier');
+     input.value = 'Big dynorphin';
+     input.dispatchEvent(new Event('input', { bubbles: true }));
+     document.getElementById('load').click();
+     return true;
+   })()`,
+);
+const cachedLookup = await poll(async () => {
+  const state = JSON.parse(
+    await evaluate(
+      session,
+      `JSON.stringify({
+         status: document.getElementById('export-status').textContent ?? '',
+         name: document.getElementById('file-name').value,
+       })`,
+    ),
+  );
+  return state.status.includes("cached predicted structure") ? state : null;
+}, 120_000);
+if (cachedLookup === null) {
+  failures.push("a compound without a 3D record does not use its cached prediction");
+} else {
+  if (!cachedLookup.name.includes("Big_dynorphin")) {
+    failures.push(`the cached structure is named ${cachedLookup.name}`);
+  }
+  console.log(`cached structure: ${JSON.stringify(cachedLookup)}`);
+}
+
 // The page itself never scrolls: the two panels own their scrollbars.
 const pageScroll = JSON.parse(
   await evaluate(

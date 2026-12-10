@@ -13,8 +13,22 @@ import { renderLooks } from "./looks.js";
 import { applyOrientation } from "./orientation.js";
 import { refreshOutput } from "./output.js";
 import { detectFormat, slug, structureTitle } from "./local.js";
-import { enrichCompound, loadCompound, LookupError, looksLikeSmiles, NotFoundError } from "./pubchem.js";
+import {
+  enrichCompound,
+  loadCompound,
+  LookupError,
+  looksLikeSmiles,
+  NotFoundError,
+  type Compound,
+} from "./pubchem.js";
 import { ProteinError, loadProtein, pdbIdOf, searchPdbByName, type ProteinRecord } from "./protein.js";
+import {
+  generationAvailable,
+  requestGeneration,
+  StructureServiceError,
+  waitForStructure,
+  type GenerationRequest,
+} from "./structures.js";
 import { addRecent, loadRecent, saveRecent, type RecentFigure } from "./recent.js";
 import { applyMode, showMode } from "./view.js";
 
@@ -89,6 +103,16 @@ dom.structureFile.addEventListener("change", () => {
   // Clearing the value lets the same file be picked again after a failed parse.
   dom.structureFile.value = "";
   if (file !== undefined) void loadLocalFile(file);
+});
+
+/** The structure the generate row would rebuild, or null when the row is hidden. */
+let generationTarget: { key: string; request: GenerationRequest } | null = null;
+/** One request at a time from this page; the service also refuses a second job. */
+let generating = false;
+
+dom.generateButton.addEventListener("click", () => {
+  if (generationTarget === null || generating) return;
+  void generateStructure(generationTarget);
 });
 
 export async function loadFromInput(): Promise<void> {
@@ -183,6 +207,7 @@ export async function loadFromInput(): Promise<void> {
     } else {
       applyMode();
     }
+    offerGeneration(result.missing3dKey, result.compound);
     revealFigure();
   } catch (error) {
     if (token !== loadToken) return;
@@ -229,6 +254,7 @@ async function loadProteinInput(id: string, token: number): Promise<void> {
     setStatus("The 3D viewer is not available, so a protein cartoon cannot be drawn.", true);
     return;
   }
+  hideGeneration();
   setBusy(true, `Fetching PDB ${id}…`);
   dom.exportButton.disabled = true;
   const started = performance.now();
@@ -309,6 +335,7 @@ async function showProtein(
 async function loadLocalFile(file: File): Promise<void> {
   const token = ++loadToken;
   const started = performance.now();
+  hideGeneration();
   try {
     const text = await file.text();
     const format = detectFormat(file.name, text);
@@ -376,4 +403,95 @@ async function showLocalSdf(bytes: Uint8Array, name: string, token: number): Pro
   else applyMode();
   revealFigure();
   setStatus(`Loaded ${name} from file.`);
+}
+
+/** Hide the generate row, e.g. when a protein or a local file replaced the compound. */
+function hideGeneration(): void {
+  generationTarget = null;
+  generating = false;
+  dom.generateRow.hidden = true;
+  dom.generateStatus.hidden = true;
+}
+
+/**
+ * Offer a Colab generation after a load that fell back to 2D.
+ *
+ * The row stays hidden unless PubChem has no 3D record and no predicted structure is
+ * cached, because that is the only case where a prediction changes the figure.
+ */
+function offerGeneration(key: string | undefined, compound: Compound): void {
+  hideGeneration();
+  if (key === undefined) return;
+  const request: GenerationRequest = { key };
+  if (compound.cid !== undefined) request.cid = compound.cid;
+  if (compound.name !== undefined) request.name = compound.name;
+  if (compound.smiles !== undefined) request.smiles = compound.smiles;
+  generationTarget = { key, request };
+  dom.generateRow.hidden = false;
+  dom.generateButton.disabled = !generationAvailable();
+  dom.generateNote.textContent = generationAvailable()
+    ? "PubChem has no 3D record for this compound. A prediction runs once on a Colab GPU and is cached."
+    : "PubChem has no 3D record for this compound, and this deployment has no structure service configured.";
+}
+
+/** Ask the service for a structure, wait for the file, then draw it. */
+async function generateStructure(target: { key: string; request: GenerationRequest }): Promise<void> {
+  generating = true;
+  dom.generateButton.disabled = true;
+  dom.generateStatus.hidden = false;
+  dom.generateStatus.textContent = "Asking the structure service…";
+  try {
+    const state = await requestGeneration(target.request);
+    if (state === "busy") {
+      dom.generateStatus.textContent =
+        "The generator is busy with another structure. There is no queue, so try again when it finishes.";
+      return;
+    }
+    const bytes = await waitForStructure(target.key, {
+      onTick: (elapsed) => {
+        dom.generateStatus.textContent = `Waiting for the Colab run (${Math.round(elapsed / 1000)} s)…`;
+      },
+    });
+    if (bytes === null) {
+      dom.generateStatus.textContent =
+        "No structure arrived in time. The run may still finish and be cached; reload the compound later.";
+      return;
+    }
+    dom.generateRow.hidden = true;
+    await showGeneratedStructure(bytes, target.key);
+  } catch (error) {
+    dom.generateStatus.textContent =
+      error instanceof StructureServiceError
+        ? error.message
+        : `Generation failed: ${describe(error)}`;
+  } finally {
+    generating = false;
+    dom.generateButton.disabled = generationTarget === null || !generationAvailable();
+  }
+}
+
+/** Draw a structure the service generated, over the compound record already on the page. */
+async function showGeneratedStructure(bytes: Uint8Array, key: string): Promise<void> {
+  const viewer = state.viewer;
+  if (viewer === null) {
+    setStatus("The 3D viewer is not available, so the generated structure cannot be drawn.", true);
+    return;
+  }
+  const token = loadToken;
+  setBusy(true, "Drawing the generated structure…");
+  try {
+    await viewer.loadStructure(`generated-${key}.pdb`, bytes);
+    await viewer.setProteinOptions(null);
+    if (token !== loadToken) return;
+    if (state.look !== null) await viewer.applyLook(appliedLook() ?? state.look);
+    if (token !== loadToken) return;
+    await applyOrientation(viewer);
+    if (token !== loadToken) return;
+    dom.exportButton.disabled = false;
+    setStatus(
+      `Loaded the generated structure (${viewer.count("all")} atoms). It stays cached for the next visit.`,
+    );
+  } finally {
+    if (token === loadToken) setBusy(false);
+  }
 }

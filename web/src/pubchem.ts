@@ -7,6 +7,7 @@
 
 import { HttpError, NetworkError, requestBytes as fetchBytes, requestJson } from "./net.js";
 import { fetchMetadata, type SourceStatus } from "./sources.js";
+import { fetchCachedStructure } from "./structures.js";
 
 const PUG = "https://pubchem.ncbi.nlm.nih.gov/rest/pug";
 
@@ -28,6 +29,11 @@ export interface PubChemResult {
   depiction: { name: string; bytes: Uint8Array } | null;
   /** Things the user should know about, e.g. a missing 3D record. */
   warnings: string[];
+  /**
+   * The InChIKey to offer a Colab generation for: set only when PubChem has no 3D
+   * record and no predicted structure is cached yet.
+   */
+  missing3dKey?: string;
 }
 
 /** Properties requested in one call; the names are PubChem's, the mapping is ours. */
@@ -135,13 +141,26 @@ export async function loadCompound(identifier: string): Promise<PubChemResult> {
   ]);
 
   let structure: { name: string; bytes: Uint8Array };
+  let missing3dKey: string | undefined;
+  const inchikey = asString(properties.InChIKey);
   if (three !== null) {
     structure = { name: `${cid}.sdf`, bytes: three };
-  } else if (two !== null) {
-    warnings.push("PubChem has no 3D record for this compound; showing its 2D coordinates.");
-    structure = { name: `${cid}.sdf`, bytes: two };
   } else {
-    throw new LookupError("PubChem returned no structure record for this compound.");
+    // A predicted structure, once made, is a static file, so it is tried before the
+    // flat record. Generation is only offered when neither exists.
+    const cached = inchikey === undefined ? null : await fetchCachedStructure(inchikey);
+    if (cached !== null) {
+      structure = { name: `${cid}-predicted.pdb`, bytes: cached };
+      warnings.push(
+        "PubChem has no 3D record for this compound; showing a cached predicted structure.",
+      );
+    } else if (two !== null) {
+      warnings.push("PubChem has no 3D record for this compound; showing its 2D coordinates.");
+      structure = { name: `${cid}.sdf`, bytes: two };
+      missing3dKey = inchikey;
+    } else {
+      throw new LookupError("PubChem returned no structure record for this compound.");
+    }
   }
 
   // Built without a `Compound` annotation on purpose: with
@@ -175,6 +194,7 @@ export async function loadCompound(identifier: string): Promise<PubChemResult> {
     structure,
     depiction: two === null ? null : { name: `${cid}-2d.sdf`, bytes: two },
     warnings,
+    ...(missing3dKey === undefined ? {} : { missing3dKey }),
   };
 }
 
