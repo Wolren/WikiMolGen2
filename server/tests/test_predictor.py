@@ -181,3 +181,16 @@ def test_a_stretched_prediction_bond_is_repaired():
     assert mol is not None
     assert _stretched_bonds(mol) == []
 
+
+def test_the_colab_auth_flag_comes_before_the_subcommand(monkeypatch):
+    seen = {}
+
+    def capture(command, **_kwargs):
+        seen["command"] = command
+        return subprocess.CompletedProcess([], 0, "===PDB-START===\nATOM\n===PDB-END===\n", "")
+
+    monkeypatch.setattr(subprocess, "run", capture)
+    colabfold_structure("YGGFLRRIRPKLKWDNQK", Settings(colab_exe="colab", colab_auth="adc"))
+    command = seen["command"]
+    assert command[:3] == ["colab", "--auth", "adc"]
+    assert command[3] == "run"

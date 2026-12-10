@@ -323,8 +323,11 @@ def colabfold_structure(sequence: str, settings: Settings) -> str:
     script = resources.files("structure_service").joinpath("colabfold_job.py")
     # The pip install is silent for minutes, so the CLI's 30 s silence timeout would
     # kill it. The subprocess timeout below is the real limit.
+    # The auth flag is a global option, so it must precede the subcommand; a host
+    # without a keyring authenticates with an ADC file instead.
     command = [
         settings.colab_exe,
+        *(["--auth", settings.colab_auth] if settings.colab_auth else []),
         "run",
         "--gpu",
         settings.gpu,

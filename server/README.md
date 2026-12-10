@@ -49,15 +49,28 @@ and `JOB_TIMEOUT_S` caps a Colab run (default 1800).
 
 ## Deploy
 
-The static page needs a service URL at build time:
+The static page needs the service's URL at build time:
 
 ```powershell
 $env:VITE_STRUCTURE_API = "https://structure.example.org"
 ```
 
-without it the button is disabled and the app still shows the cached structures
-that ship with the site. Put the service behind HTTPS on a host that reaches
-this machine's Colab credentials, and set `ALLOWED_ORIGIN` to the page's origin.
+Without it the button is disabled and the app still shows the cached structures
+that ship with the site.
+
+1. Build the image: `docker build -t wikimolgen2-structure .`
+2. Copy `structure.env.example` to `structure.env`; set `ALLOWED_ORIGIN` to the
+   page's origin and the GPU you want.
+3. Give the container the Colab credential, one of:
+   - run `colab sessions` once on the host and finish the browser flow (the token
+     lands in the OS keyring), or
+   - put an authorized-user ADC file at `/data/colab-credentials.json` and set
+     `COLAB_AUTH=adc` with `GOOGLE_APPLICATION_CREDENTIALS` pointing at it. The
+     flag is inserted before the subcommand, which is where the CLI accepts it.
+4. Run it behind TLS:
+   `docker run -p 8000:8000 --env-file structure.env -v /srv/structures:/data wikimolgen2-structure`
+5. Set `VITE_STRUCTURE_API` to that public URL and rebuild the site.
+
 One job at a time is the abuse limit: a second request is refused, not queued.
 
 ## Test
