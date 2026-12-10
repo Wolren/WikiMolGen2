@@ -350,6 +350,9 @@ export class Renderer {
   /** The newest export; an older one must not restore the background under it. */
   private exportToken = 0;
 
+  /** Whether this patinae knows `raster_antialias`; a cached older build does not. */
+  private modernAntialias = ANTIALIAS_MODE !== "supersample";
+
   private constructor(
     private readonly viewer: PatinaeViewer,
     private readonly host: HTMLElement,
@@ -393,7 +396,14 @@ export class Renderer {
       // On the old build `antialias` gates FXAA; the canvas is already 2x.
       await renderer.run("set antialias, 2");
     } else {
-      await renderer.run("set raster_antialias, smaa");
+      try {
+        await renderer.run("set raster_antialias, smaa");
+      } catch {
+        // A cached patinae older than the SMAA build still has to render.
+        renderer.modernAntialias = false;
+        await renderer.run("set antialias, 2");
+        await renderer.run("set fxaa_enabled, 1");
+      }
     }
     if (adaptive()) renderer.bindAdaptiveSupersampling();
     return renderer;
@@ -577,13 +587,13 @@ export class Renderer {
     await this.once("specular", `set specular, ${decimal(appearance.specular)}`);
     await this.once("shininess", `set shininess, ${decimal(appearance.shininess)}`);
     await this.once("transparency_mode", `set transparency_mode, ${appearance.transparency_mode}`);
-    if (ANTIALIAS_MODE === "supersample") {
-      await this.once("fxaa_enabled", `set fxaa_enabled, ${appearance.antialias ? 1 : 0}`);
-    } else {
+    if (this.modernAntialias) {
       await this.once(
         "raster_antialias",
         `set raster_antialias, ${appearance.antialias ? "smaa" : "off"}`,
       );
+    } else {
+      await this.once("fxaa_enabled", `set fxaa_enabled, ${appearance.antialias ? 1 : 0}`);
     }
 
     // These switch a shader or a pipeline, so each one is only sent when it changes.

@@ -1,11 +1,15 @@
 /*
  * Offline shell for WikiMolGen 2.
  *
- * The HTML is network-first, so a deploy is seen at once. Hashed assets and the large
- * vendor wasm are cache-first. Bump CACHE when this file or the shell changes.
+ * The HTML is network-first, so a deploy is seen at once. Hashed assets are cache-first.
+ * The vendor directory is network-first too: its file names are fixed, so a cache-first
+ * copy would outlive a renderer upgrade. Bump CACHE when this file or the shell changes.
  */
-const CACHE = "wikimolgen2-v2";
+const CACHE = "wikimolgen2-v3";
 const SHELL = ["./", "./index.html", "./manifest.webmanifest"];
+
+/** Fixed-name files that must not outlive a deploy. */
+const NETWORK_FIRST = /\/vendor\//;
 
 async function precache() {
   const cache = await caches.open(CACHE);
@@ -61,6 +65,21 @@ self.addEventListener("fetch", (event) => {
             headers: { "content-type": "text/plain" },
           });
         }),
+    );
+    return;
+  }
+
+  if (NETWORK_FIRST.test(url.pathname)) {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response.ok) {
+            const copy = response.clone();
+            void caches.open(CACHE).then((cache) => cache.put(request, copy));
+          }
+          return response;
+        })
+        .catch(async () => (await caches.match(request)) ?? Response.error()),
     );
     return;
   }
