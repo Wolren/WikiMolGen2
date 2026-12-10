@@ -480,7 +480,7 @@ async function showGeneratedStructure(bytes: Uint8Array, key: string): Promise<v
   const token = loadToken;
   setBusy(true, "Drawing the generated structure…");
   try {
-    await viewer.loadStructure(`generated-${key}.pdb`, bytes);
+    await viewer.loadStructure(`generated-${key}.sdf`, bytes);
     await viewer.setProteinOptions(null);
     if (token !== loadToken) return;
     if (state.look !== null) await viewer.applyLook(appliedLook() ?? state.look);

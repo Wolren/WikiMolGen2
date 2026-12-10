@@ -21,7 +21,7 @@ export function generationAvailable(): boolean {
 export function structureUrl(inchikey: string, base?: string): string {
   // The unit tests run without a DOM; there the base only has to be absolute.
   const root = base ?? (typeof document === "undefined" ? "http://localhost/" : document.baseURI);
-  return new URL(`structures/${inchikey}.pdb`, root).toString();
+  return new URL(`structures/${inchikey}.sdf`, root).toString();
 }
 
 /** A generation request: what the service needs to rebuild the structure. */
@@ -81,7 +81,7 @@ export async function requestGeneration(request: GenerationRequest): Promise<Gen
 export async function fetchGeneratedStructure(inchikey: string): Promise<Uint8Array | null> {
   if (!generationAvailable()) return null;
   try {
-    const response = await fetch(`${STRUCTURE_API}/structures/${inchikey}.pdb`, {
+    const response = await fetch(`${STRUCTURE_API}/structures/${inchikey}.sdf`, {
       cache: "no-cache",
     });
     if (!response.ok) return null;

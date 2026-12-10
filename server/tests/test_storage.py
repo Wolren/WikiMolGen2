@@ -19,7 +19,7 @@ def test_a_key_must_be_an_inchikey():
 
 
 def test_structure_path_stays_inside_its_directory(tmp_path):
-    assert structure_path(tmp_path, KEY) == tmp_path / f"{KEY}.pdb"
+    assert structure_path(tmp_path, KEY) == tmp_path / f"{KEY}.sdf"
 
 
 def test_write_then_read_round_trips(tmp_path):

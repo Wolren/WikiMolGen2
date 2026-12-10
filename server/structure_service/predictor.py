@@ -108,7 +108,7 @@ def peptide_sequence(mol: Chem.Mol) -> str | None:
 
 
 def generate_structure(request: GenerationRequest, settings: Settings) -> str:
-    """A PDB for the request, by the cheapest route that can work."""
+    """An SDF for the request, by the cheapest route that can work."""
     if not request.smiles:
         raise GenerationError("the request carries no SMILES")
     mol = Chem.MolFromSmiles(request.smiles)
@@ -116,8 +116,50 @@ def generate_structure(request: GenerationRequest, settings: Settings) -> str:
         raise GenerationError("the SMILES does not parse")
     sequence = peptide_sequence(mol)
     if sequence is not None and len(sequence) >= MIN_COLAB_RESIDUES:
-        return colabfold_structure(sequence, settings)
+        # The page renders SDF records, so a predicted PDB is rebuilt with real
+        # bond orders and hydrogens before it is cached.
+        return pdb_to_sdf(colabfold_structure(sequence, settings), sequence)
     return embed_structure(mol)
+
+
+def pdb_to_sdf(pdb_text: str, sequence: str) -> str:
+    """Rebuild a predicted PDB as an SDF with bond orders and hydrogens.
+
+    A PDB carries coordinates only. The molecule comes from the sequence, and
+    the predicted coordinates are copied onto it by residue number and atom name.
+    """
+    source = Chem.MolFromPDBBlock(pdb_text, sanitize=False, removeHs=False)
+    if source is None or source.GetNumConformers() == 0:
+        raise GenerationError("the predicted PDB does not parse")
+    source_conf = source.GetConformer()
+    positions = {}
+    for atom in source.GetAtoms():
+        info = atom.GetPDBResidueInfo()
+        if info is None:
+            continue
+        positions[(info.GetResidueNumber(), info.GetName().strip())] = source_conf.GetAtomPosition(
+            atom.GetIdx()
+        )
+
+    reference = Chem.MolFromSequence(sequence)
+    if reference is None:
+        raise GenerationError("the sequence does not build a molecule")
+    conf = Chem.Conformer(reference.GetNumAtoms())
+    matched = 0
+    for atom in reference.GetAtoms():
+        info = atom.GetPDBResidueInfo()
+        position = positions.get((info.GetResidueNumber(), info.GetName().strip()))
+        if position is not None:
+            conf.SetAtomPosition(atom.GetIdx(), position)
+            matched += 1
+    if matched < reference.GetNumAtoms() // 2:
+        raise GenerationError(
+            f"the prediction matches {matched} of {reference.GetNumAtoms()} atoms"
+        )
+    reference.AddConformer(conf)
+    with_hydrogens = Chem.AddHs(reference, addCoords=True)
+    Chem.AssignStereochemistryFrom3D(with_hydrogens)
+    return Chem.MolToMolBlock(with_hydrogens)
 
 
 def embed_structure(mol: Chem.Mol) -> str:
@@ -129,7 +171,7 @@ def embed_structure(mol: Chem.Mol) -> str:
         raise GenerationError("RDKit could not embed a 3D conformer")
     if AllChem.MMFFOptimizeMolecule(mol) == -1:
         AllChem.UFFOptimizeMolecule(mol)
-    return Chem.MolToPDBBlock(mol)
+    return Chem.MolToMolBlock(mol)
 
 
 def colabfold_structure(sequence: str, settings: Settings) -> str:

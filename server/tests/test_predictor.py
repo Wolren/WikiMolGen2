@@ -9,6 +9,7 @@ from structure_service.predictor import (
     colabfold_structure,
     embed_structure,
     generate_structure,
+    pdb_to_sdf,
     peptide_sequence,
 )
 from structure_service.settings import Settings
@@ -30,7 +31,7 @@ def test_a_peptide_is_recognised_from_plain_smiles():
 def test_embedding_gives_3d_atoms():
     mol = Chem.MolFromSmiles("CCO")
     pdb = embed_structure(mol)
-    block = Chem.MolFromPDBBlock(pdb, removeHs=False)
+    block = Chem.MolFromMolBlock(pdb, removeHs=False)
     assert block is not None
     assert block.GetConformer().Is3D()
     # Hydrogens are explicit, so ethanol has 9 atoms.
@@ -45,7 +46,7 @@ def test_a_small_molecule_stays_local(monkeypatch):
     pdb = generate_structure(
         GenerationRequest(key="LFQSCWFLJHTTHZ-UHFFFAOYSA-N", smiles="CCO"), Settings()
     )
-    assert Chem.MolFromPDBBlock(pdb) is not None
+    assert Chem.MolFromMolBlock(pdb) is not None
 
 
 def test_no_smiles_is_an_error():
@@ -87,3 +88,28 @@ def test_a_timeout_is_an_error(monkeypatch):
     monkeypatch.setattr(subprocess, "run", timeout)
     with pytest.raises(GenerationError, match="passed"):
         colabfold_structure("YGGFLRRIRPKLKWDNQK", Settings())
+
+
+def test_a_predicted_pdb_is_rebuilt_with_real_chemistry():
+    from rdkit.Chem import AllChem
+
+    peptide = Chem.MolFromSequence("YGGFL")
+    embedded = Chem.AddHs(peptide)
+    AllChem.EmbedMolecule(embedded, randomSeed=7)
+    pdb = Chem.MolToPDBBlock(embedded)
+
+    sdf = pdb_to_sdf(pdb, "YGGFL")
+    mol = Chem.MolFromMolBlock(sdf, removeHs=False)
+    assert mol is not None
+    assert mol.GetNumConformers() == 1
+    assert mol.GetConformer().Is3D()
+
+    # The predicted coordinates land on the reference, and every H is added.
+    reference = Chem.MolFromSequence("YGGFL")
+    assert mol.GetNumAtoms() == Chem.AddHs(reference).GetNumAtoms()
+    assert mol.GetNumBonds() > reference.GetNumBonds()
+
+
+def test_a_pdb_that_does_not_parse_is_an_error():
+    with pytest.raises(GenerationError, match="does not parse"):
+        pdb_to_sdf("not a pdb", "YGGFL")

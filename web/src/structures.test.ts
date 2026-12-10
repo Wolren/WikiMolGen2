@@ -20,7 +20,7 @@ function pdbResponse(body = "ATOM      1  N   TYR A   1      0.000   0.000   0.0
 describe("structureUrl", () => {
   it("resolves beside the app, so a Pages subpath works", () => {
     expect(structureUrl("AAAA-BBBB", "https://example.test/WikiMolGen2/")).toBe(
-      "https://example.test/WikiMolGen2/structures/AAAA-BBBB.pdb",
+      "https://example.test/WikiMolGen2/structures/AAAA-BBBB.sdf",
     );
   });
 });

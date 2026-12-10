@@ -150,7 +150,7 @@ export async function loadCompound(identifier: string): Promise<PubChemResult> {
     // flat record. Generation is only offered when neither exists.
     const cached = inchikey === undefined ? null : await fetchCachedStructure(inchikey);
     if (cached !== null) {
-      structure = { name: `${cid}-predicted.pdb`, bytes: cached };
+      structure = { name: `${cid}-predicted.sdf`, bytes: cached };
       warnings.push(
         "PubChem has no 3D record for this compound; showing a cached predicted structure.",
       );

@@ -20,7 +20,7 @@ def check_key(key: str) -> str:
 
 
 def structure_path(structures_dir: Path, key: str) -> Path:
-    return structures_dir / f"{check_key(key)}.pdb"
+    return structures_dir / f"{check_key(key)}.sdf"
 
 
 def read_structure(structures_dir: Path, key: str) -> bytes | None:
@@ -33,10 +33,10 @@ def read_structure(structures_dir: Path, key: str) -> bytes | None:
 
 
 def write_structure(structures_dir: Path, key: str, data: bytes) -> Path:
-    """Store a PDB atomically, so a reader never sees half a file."""
+    """Store an SDF atomically, so a reader never sees half a file."""
     structures_dir.mkdir(parents=True, exist_ok=True)
     path = structure_path(structures_dir, key)
-    tmp = path.with_suffix(".pdb.tmp")
+    tmp = path.with_suffix(".sdf.tmp")
     tmp.write_bytes(data)
     tmp.replace(path)
     return path

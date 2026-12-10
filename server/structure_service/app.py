@@ -75,7 +75,7 @@ def create_app(
             ) from exc
         return {"status": outcome}
 
-    @app.get("/structures/{key}.pdb")
+    @app.get("/structures/{key}.sdf")
     def structure(key: str) -> Response:
         try:
             data = read_structure(config.structures_dir, key)
@@ -86,7 +86,7 @@ def create_app(
         # A key names immutable content, so a browser may keep it forever.
         return Response(
             content=data,
-            media_type="chemical/x-pdb",
+            media_type="chemical/x-mdl-sdfile",
             headers={"cache-control": "public, max-age=31536000, immutable"},
         )
 

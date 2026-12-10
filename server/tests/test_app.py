@@ -18,7 +18,7 @@ def client_for(tmp_path: Path, runner) -> TestClient:
 def wait_for_structure(client: TestClient, key: str, timeout_s: float = 5.0):
     deadline = timeout_s
     while deadline > 0:
-        response = client.get(f"/structures/{key}.pdb")
+        response = client.get(f"/structures/{key}.sdf")
         if response.status_code == 200:
             return response
         threading.Event().wait(0.02)
@@ -39,7 +39,7 @@ def test_a_bad_key_is_rejected(tmp_path):
 
 def test_the_full_cycle(tmp_path):
     with client_for(tmp_path, lambda _request: PDB) as client:
-        assert client.get(f"/structures/{KEY}.pdb").status_code == 404
+        assert client.get(f"/structures/{KEY}.sdf").status_code == 404
         started = client.post(
             "/api/generate", json={"key": KEY, "smiles": "CC(=O)NC1=CC=CC=C1O"}
         )
@@ -49,7 +49,7 @@ def test_the_full_cycle(tmp_path):
         cached = wait_for_structure(client, KEY)
         assert cached is not None
         assert cached.text == PDB
-        assert cached.headers["content-type"].startswith("chemical/x-pdb")
+        assert cached.headers["content-type"].startswith("chemical/x-mdl-sdfile")
 
         # The file exists now, so a repeated request is answered from the cache.
         again = client.post("/api/generate", json={"key": KEY})
@@ -90,9 +90,9 @@ def test_a_failed_job_is_visible_in_the_status(tmp_path):
             threading.Event().wait(0.02)
             status = client.get("/api/status")
         assert "1800" in (status.json()["job"]["error"] or "")
-        assert client.get(f"/structures/{KEY}.pdb").status_code == 404
+        assert client.get(f"/structures/{KEY}.sdf").status_code == 404
 
 
 def test_a_non_key_path_is_not_served(tmp_path):
     with client_for(tmp_path, lambda _request: PDB) as client:
-        assert client.get("/structures/notakey.pdb").status_code == 404
+        assert client.get("/structures/notakey.sdf").status_code == 404
