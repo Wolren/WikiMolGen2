@@ -136,3 +136,21 @@ def test_an_atom_the_prediction_lacks_is_never_left_at_the_origin():
 def test_a_pdb_that_does_not_parse_is_an_error():
     with pytest.raises(GenerationError, match="does not parse"):
         pdb_to_sdf("not a pdb", "YGGFL")
+
+
+def test_a_stretched_prediction_bond_is_repaired():
+    from rdkit.Chem import AllChem
+    from rdkit.Geometry import Point3D
+
+    from structure_service.predictor import _stretched_bonds
+
+    peptide = Chem.AddHs(Chem.MolFromSequence("YGGFL"))
+    AllChem.EmbedMolecule(peptide, randomSeed=7)
+    conf = peptide.GetConformer()
+    # An unrelaxed model can come back with a sidechain bond near 3 A.
+    origin = conf.GetAtomPosition(0)
+    conf.SetAtomPosition(1, Point3D(origin.x + 3.0, origin.y, origin.z))
+
+    mol = Chem.MolFromMolBlock(pdb_to_sdf(Chem.MolToPDBBlock(peptide), "YGGFL"), removeHs=False)
+    assert mol is not None
+    assert _stretched_bonds(mol) == []

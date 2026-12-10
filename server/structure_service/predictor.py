@@ -15,6 +15,8 @@ from structure_service.settings import Settings
 
 #: Bond length used to place an atom the prediction does not have.
 FALLBACK_BOND = 1.25
+#: A bond longer than this multiple of the two covalent radii is a geometry fault.
+LONG_BOND_RATIO = 1.3
 
 #: Below this many residues ETKDG is faster, and a short peptide embeds reliably.
 MIN_COLAB_RESIDUES = 10
@@ -166,8 +168,60 @@ def pdb_to_sdf(pdb_text: str, sequence: str) -> str:
     reference.AddConformer(conf)
 
     with_hydrogens = Chem.AddHs(reference, addCoords=True)
+    _repair_geometry(with_hydrogens)
     Chem.AssignStereochemistryFrom3D(with_hydrogens)
     return Chem.MolToMolBlock(with_hydrogens)
+
+
+def _stretched_bonds(mol: Chem.Mol) -> list[tuple[int, int, float]]:
+    """Bonds far longer than their covalent radii allow, as (begin, end, expected)."""
+    table = Chem.GetPeriodicTable()
+    conf = mol.GetConformer()
+    found = []
+    for bond in mol.GetBonds():
+        begin, end = bond.GetBeginAtom(), bond.GetEndAtom()
+        expected = table.GetRcovalent(begin.GetAtomicNum()) + table.GetRcovalent(
+            end.GetAtomicNum()
+        )
+        length = conf.GetAtomPosition(begin.GetIdx()).Distance(conf.GetAtomPosition(end.GetIdx()))
+        if length > expected * LONG_BOND_RATIO:
+            found.append((begin.GetIdx(), end.GetIdx(), expected))
+    return found
+
+
+def _repair_geometry(mol: Chem.Mol) -> int:
+    """Relax bonds the prediction left stretched, keeping the rest of the fold fixed.
+
+    A ColabFold model is not energy-minimised, so a sidechain can come back with a
+    bond near 3 A. Minimising only the neighbourhood of those bonds removes the
+    fault without moving the predicted fold. Returns the number of bonds repaired.
+    """
+    stretched = _stretched_bonds(mol)
+    if not stretched:
+        return 0
+
+    free: set[int] = set()
+    frontier = {index for bond in stretched for index in bond[:2]}
+    free |= frontier
+    for _depth in range(2):
+        frontier = {
+            neighbour.GetIdx()
+            for index in frontier
+            for neighbour in mol.GetAtomWithIdx(index).GetNeighbors()
+        }
+        free |= frontier
+
+    props = AllChem.MMFFGetMoleculeProperties(mol)
+    field = AllChem.MMFFGetMoleculeForceField(mol, props, confId=0) if props else None
+    if field is None:
+        field = AllChem.UFFGetMoleculeForceField(mol, confId=0)
+    if field is None:
+        return 0
+    for atom in mol.GetAtoms():
+        if atom.GetIdx() not in free:
+            field.AddFixedPoint(atom.GetIdx())
+    field.Minimize(maxIts=2000)
+    return len(stretched)
 
 
 def _place_missing(reference: Chem.Mol, positions: dict[int, Point3D]) -> dict[int, Point3D]:
