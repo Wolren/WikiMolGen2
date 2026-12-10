@@ -7,6 +7,7 @@
  */
 
 import { atomicNumber, rgbTriple } from "./elements.js";
+import { chooseLayout } from "./layout-score.js";
 
 /** The subset of RDKit's `Mol` this app uses. */
 interface RdkitMol {
@@ -167,16 +168,30 @@ export async function depictWithRdkit(
       throw new Error("RDKit rejected the 2D record.");
     }
     // PubChem records carry explicit hydrogens; a skeletal drawing keeps them implicit.
+    let chosen = parsed;
     try {
-      parsed.remove_hs_in_place();
-      // CoordGen knots C60 and spreads macrocycles; PubChem's 2D layout is curated.
-      if (options.relayout === true || parsed.has_coords() !== 2) parsed.set_new_coords(true);
+      chosen.remove_hs_in_place();
+      if (options.relayout === true || chosen.has_coords() !== 2) {
+        chosen.set_new_coords(true);
+      } else {
+        // Neither engine wins everywhere: CoordGen knots C60, PubChem's layout can
+        // crowd substituents. Keep CoordGen only when it scores better.
+        const deposited = chosen.get_molblock();
+        chosen.set_new_coords(true);
+        if (chooseLayout(deposited, chosen.get_molblock()) === deposited) {
+          const restored = rdkit.get_mol(deposited);
+          if (restored !== null && restored.is_valid()) {
+            chosen.delete();
+            chosen = restored;
+          }
+        }
+      }
     } catch (error) {
-      parsed.delete();
+      chosen.delete();
       throw error;
     }
-    cachedMol = { key: text, mol: parsed };
-    mol = parsed;
+    cachedMol = { key: text, mol: chosen };
+    mol = chosen;
   }
   const acs = options.acs1996 === true;
   // No white rectangle: the page tint shows through the drawing.
