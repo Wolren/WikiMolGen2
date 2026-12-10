@@ -2609,7 +2609,20 @@ await evaluate(session, "document.getElementById('theme-done').click(), true");
 await evaluate(
   session,
   `(() => {
-     const pdb = ['MODEL     1', 'ATOM      1  N   TYR A   1      14.086   2.324 -28.438  1.00 57.38           N', 'ENDMDL', 'END', ''].join('\\n');
+     const pdb = [
+       'MODEL     1',
+       'ATOM      1  N   ALA A   1       0.000   0.000   0.000  1.00 50.00           N',
+       'ATOM      2  CA  ALA A   1       1.458   0.000   0.000  1.00 50.00           C',
+       'ATOM      3  C   ALA A   1       2.009   1.420   0.000  1.00 50.00           C',
+       'ATOM      4  O   ALA A   1       3.209   1.420   0.000  1.00 50.00           O',
+       'ATOM      5  N   GLY A   2       1.209   2.506   0.000  1.00 50.00           N',
+       'ATOM      6  CA  GLY A   2       1.646   3.906   0.000  1.00 50.00           C',
+       'ATOM      7  C   GLY A   2       3.146   4.006   0.000  1.00 50.00           C',
+       'ATOM      8  O   GLY A   2       3.826   3.006   0.000  1.00 50.00           O',
+       'ENDMDL',
+       'END',
+       '',
+     ].join('\\n');
      const file = new File([pdb], 'verify-local.pdb', { type: 'chemical/x-pdb' });
      const input = document.getElementById('structure-file');
      const transfer = new DataTransfer();
@@ -2619,12 +2632,14 @@ await evaluate(
      return true;
    })()`,
 );
+// With a software adapter the viewer exists, so either answer proves the file was read.
 const localPdb = await poll(async () => {
-  const status = await evaluate(session, "document.getElementById('export-status').textContent");
-  return typeof status === "string" && status.includes("PDB file") ? status : null;
-}, 10_000);
-if (noGpu && localPdb === null) failures.push("a local PDB without a viewer reports nothing");
-else if (localPdb !== null) console.log(`local pdb: ${localPdb}`);
+  const status = await evaluate(session, "document.getElementById('export-status').textContent ?? ''");
+  if (typeof status !== "string") return null;
+  return status.includes("PDB file") || status.includes("Loaded verify-local") ? status : null;
+}, 30_000);
+if (localPdb === null) failures.push("a local PDB file is not reported");
+else console.log(`local pdb: ${localPdb}`);
 
 await evaluate(
   session,
