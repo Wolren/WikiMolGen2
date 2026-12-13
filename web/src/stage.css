@@ -290,6 +290,15 @@
   text-transform: uppercase;
 }
 
+/* Each block title carries its section colour family. */
+#block-drugbox .output-title h2 {
+  color: var(--accent-strong);
+}
+
+#block-chembox .output-title h2 {
+  color: var(--wx-amber);
+}
+
 /* The upload details sit above the text they change, in one compact row. */
 .commons-details {
   display: flex;
@@ -405,7 +414,7 @@
 .wikitext {
   margin: 0;
   padding: 12px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-strong);
   border-radius: 10px;
   background: var(--code);
   font-family: var(--mono);
@@ -415,6 +424,73 @@
   /* The panel is narrower than a long template line; wrapping beats a horizontal scroll. */
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+/* Wikitext token colours, from the theme wx variables. */
+.wx-punct {
+  color: var(--wx-comment);
+}
+
+.wx-template {
+  color: var(--wx-template);
+  font-weight: 650;
+}
+
+.wx-param {
+  color: var(--wx-param);
+}
+
+.wx-number {
+  color: var(--wx-number);
+}
+
+.wx-comment {
+  color: var(--wx-comment);
+  font-style: italic;
+}
+
+.wx-link {
+  color: var(--wx-template);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* A section row: tinted ground, bold ink, family colour on its tokens. */
+.wx-section {
+  background: var(--wx-section-bg);
+  color: var(--wx-section);
+  font-weight: 600;
+  border-radius: 3px;
+}
+
+.wx-section--identifiers,
+.wx-section--legal {
+  color: var(--wx-amber);
+}
+
+.wx-section--pharmacology {
+  color: var(--wx-green);
+}
+
+.wx-section--hazards {
+  color: var(--danger);
+}
+
+.wx-section--identifiers .wx-template,
+.wx-section--identifiers .wx-param,
+.wx-section--legal .wx-template,
+.wx-section--legal .wx-param {
+  color: var(--wx-amber);
+}
+
+.wx-section--pharmacology .wx-template,
+.wx-section--pharmacology .wx-param {
+  color: var(--wx-green);
+}
+
+.wx-section--hazards .wx-template,
+.wx-section--hazards .wx-param {
+  color: var(--danger);
 }
 
 .upload-link {

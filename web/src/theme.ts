@@ -63,6 +63,14 @@ export const TOKEN_VARIABLES = {
   field: "--field",
   canvas: "--canvas",
   code: "--code",
+  wxTemplate: "--wx-template",
+  wxParam: "--wx-param",
+  wxNumber: "--wx-number",
+  wxComment: "--wx-comment",
+  wxSection: "--wx-section",
+  wxSectionBg: "--wx-section-bg",
+  wxAmber: "--wx-amber",
+  wxGreen: "--wx-green",
   accent: "--accent",
   accentStrong: "--accent-strong",
   accentInk: "--accent-ink",
@@ -205,6 +213,28 @@ export function deriveTheme(input: ThemeSeed): ThemeTokens {
   const { panel, page, text, stage } = seed;
   const accent = ensureContrast(seed.accent, panel, 4.5);
   const danger = ensureContrast(dark ? "#ff9a90" : "#a3231b", panel, 4.5);
+  const code = mixHex(panel, page, dark ? 0.7 : 0.55);
+  const wxSectionBg = mixHex(code, accent, dark ? 0.22 : 0.18);
+  /* Syntax anchors per mode, lifted to 4.5:1 against the code ground. */
+  const wx = dark
+    ? {
+        template: "#6cb6ff",
+        param: "#f0b429",
+        number: "#c4a7ff",
+        comment: "#8b98a8",
+        section: "#dbe7f5",
+        amber: "#f5c86b",
+        green: "#7fd08c",
+      }
+    : {
+        template: "#0b5cad",
+        param: "#8a4b00",
+        number: "#6d28d9",
+        comment: "#55606c",
+        section: "#243b53",
+        amber: "#92400e",
+        green: "#166534",
+      };
   const tokens: Record<TokenKey, string> = {
     ink: text,
     muted: ensureContrast(mixHex(text, panel, 0.38), panel, 4.5),
@@ -217,7 +247,15 @@ export function deriveTheme(input: ThemeSeed): ThemeTokens {
     stageTint: stage,
     field: mixHex(panel, page, dark ? 0.42 : 0.18),
     canvas: page,
-    code: mixHex(panel, page, dark ? 0.7 : 0.55),
+    code,
+    wxTemplate: ensureContrast(wx.template, wxSectionBg, 4.5),
+    wxParam: ensureContrast(wx.param, wxSectionBg, 4.5),
+    wxNumber: ensureContrast(wx.number, wxSectionBg, 4.5),
+    wxComment: ensureContrast(wx.comment, wxSectionBg, 4.5),
+    wxSection: ensureContrast(wx.section, wxSectionBg, 4.5),
+    wxSectionBg,
+    wxAmber: ensureContrast(wx.amber, wxSectionBg, 4.5),
+    wxGreen: ensureContrast(wx.green, wxSectionBg, 4.5),
     accent,
     accentStrong: mixHex(accent, dark ? "#ffffff" : "#000000", 0.16),
     accentInk: readableInk(accent),

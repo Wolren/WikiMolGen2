@@ -28,9 +28,15 @@ import {
 import { linkRows } from "./links.js";
 import { localIsoDate } from "./local-date.js";
 import type { Compound } from "./pubchem.js";
+import { highlightWikitext } from "./wikitext-highlight.js";
 
 /** The upload details the Commons block uses; the author starts from storage. */
 let commonsDetails = loadCommonsDetails();
+
+/** Show wikitext with token colours, the source text intact for Copy. */
+function setWikitext(node: HTMLElement, text: string): void {
+  node.innerHTML = highlightWikitext(text);
+}
 
 /** Copy one block, naming it in the status line. */
 function copyBlock(node: HTMLElement, label: string): void {
@@ -195,9 +201,9 @@ export function refreshOutput(): void {
   dom.blockChembox.hidden = protein;
 
   if (state.compound === null) {
-    dom.outputDrugbox.textContent = "Load a compound to generate markup.";
-    dom.outputChembox.textContent = "";
-    dom.outputCommons.textContent = "";
+    setWikitext(dom.outputDrugbox, "Load a compound to generate markup.");
+    setWikitext(dom.outputChembox, "");
+    setWikitext(dom.outputCommons, "");
     syncFileNameField(null);
     renderLinks(null);
     dom.uploadCommons.hidden = true;
@@ -210,8 +216,8 @@ export function refreshOutput(): void {
   renderLinks(state.compound);
 
   // The boxes and the upload text share a panel: the article cites the file the text names.
-  dom.outputDrugbox.textContent = protein ? "" : drugbox(state.compoundJson, fileName);
-  dom.outputChembox.textContent = protein ? "" : chembox(state.compoundJson, fileName);
+  setWikitext(dom.outputDrugbox, protein ? "" : drugbox(state.compoundJson, fileName));
+  setWikitext(dom.outputChembox, protein ? "" : chembox(state.compoundJson, fileName));
   const today = localIsoDate();
   const license = resolveLicense(kind);
   const commons = commonsInformation(
@@ -221,7 +227,7 @@ export function refreshOutput(): void {
     license.template,
     today,
   );
-  dom.outputCommons.textContent = commons;
+  setWikitext(dom.outputCommons, commons);
 
   // The upload action belongs to the Commons description, under the text it sends.
   dom.uploadCommons.href = commonsUploadUrl(fileName, commons, license.code);
