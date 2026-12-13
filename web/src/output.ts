@@ -25,7 +25,7 @@ import {
   structureKind,
   type StructureKindId,
 } from "./context.js";
-import { linkRows } from "./links.js";
+import { linkCopyText, linkRows, linkRowsText, type LinkRow } from "./links.js";
 import { localIsoDate } from "./local-date.js";
 import type { Compound } from "./pubchem.js";
 import { highlightWikitext } from "./wikitext-highlight.js";
@@ -33,14 +33,16 @@ import { highlightWikitext } from "./wikitext-highlight.js";
 /** The upload details the Commons block uses; the author starts from storage. */
 let commonsDetails = loadCommonsDetails();
 
+/** Rows in the Chemical links table right now. */
+let currentLinkRows: LinkRow[] = [];
+
 /** Show wikitext with token colours, the source text intact for Copy. */
 function setWikitext(node: HTMLElement, text: string): void {
   node.innerHTML = highlightWikitext(text);
 }
 
-/** Copy one block, naming it in the status line. */
-function copyBlock(node: HTMLElement, label: string): void {
-  const text = node.textContent ?? "";
+/** Put text on the clipboard and name it in the status line. */
+function copyText(text: string, label: string): void {
   if (text === "") return;
   // The async clipboard is absent on plain HTTP and in some embedded browsers.
   const clipboard = (navigator as Navigator & { clipboard?: Clipboard }).clipboard;
@@ -54,9 +56,18 @@ function copyBlock(node: HTMLElement, label: string): void {
   );
 }
 
+/** Copy one block, naming it in the status line. */
+function copyBlock(node: HTMLElement, label: string): void {
+  copyText(node.textContent ?? "", label);
+}
+
 dom.copyDrugbox.addEventListener("click", () => copyBlock(dom.outputDrugbox, "drug infobox"));
 dom.copyChembox.addEventListener("click", () => copyBlock(dom.outputChembox, "chembox"));
 dom.copyCommons.addEventListener("click", () => copyBlock(dom.outputCommons, "Commons description"));
+dom.copyLinksAll.addEventListener("click", () => {
+  if (currentLinkRows.length === 0) return;
+  copyText(linkRowsText(currentLinkRows), "chemical links");
+});
 
 /** Show the current name in the field, except while the user is typing in it. */
 function syncFileNameField(name: string | null): void {
@@ -170,6 +181,7 @@ export function resetCommonsLicence(): void {
 /** Fill the identifier table, or hide the block when there is nothing to link. */
 function renderLinks(compound: Compound | null): void {
   const rows = compound === null ? [] : linkRows(compound);
+  currentLinkRows = rows;
   dom.blockLinks.hidden = rows.length === 0;
   dom.linksBody.replaceChildren(
     ...rows.map((row) => {
@@ -188,7 +200,24 @@ function renderLinks(compound: Compound | null): void {
         link.textContent = row.value;
         value.append(link);
       }
-      tr.append(label, value);
+      const copyCell = document.createElement("td");
+      copyCell.className = "links-copy";
+      const copyButton = document.createElement("button");
+      copyButton.type = "button";
+      copyButton.className = "copy-link-button";
+      copyButton.textContent = "Copy";
+      copyButton.setAttribute(
+        "aria-label",
+        `Copy the ${row.label} ${row.href === undefined ? "value" : "link"}`,
+      );
+      copyButton.addEventListener("click", () =>
+        copyText(
+          linkCopyText(row),
+          `${row.label} ${row.href === undefined ? "value" : "link"}`,
+        ),
+      );
+      copyCell.append(copyButton);
+      tr.append(label, value, copyCell);
       return tr;
     }),
   );

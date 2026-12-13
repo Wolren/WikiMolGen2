@@ -260,6 +260,7 @@ export const dom = {
   uploadCommons: required<HTMLAnchorElement>("upload-commons"),
   blockLinks: required<HTMLElement>("block-links"),
   linksBody: required<HTMLTableSectionElement>("links-body"),
+  copyLinksAll: required<HTMLButtonElement>("copy-links-all"),
 };
 
 /** A name typed into the file-name field, with the generated name it replaced. */

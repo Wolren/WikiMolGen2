@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { linkRows } from "./links.js";
+import { linkCopyText, linkRows, linkRowsText } from "./links.js";
 
 describe("linkRows", () => {
   it("links the identifiers that have a public page", () => {
@@ -62,5 +62,20 @@ describe("linkRows", () => {
     expect(linkRows({})).toEqual([]);
     expect(linkRows({ name: "1CRN", synonyms: ["1CRN"] })).toEqual([]);
     expect(linkRows({ cid: 1, cas_number: "   " })).toHaveLength(1);
+  });
+
+  it("copies the address for a linked row and the value for a plain row", () => {
+    const rows = linkRows({ cid: 2244, inchi: "InChI=1S/C9H8O4" });
+    expect(linkCopyText(rows[0])).toBe("https://pubchem.ncbi.nlm.nih.gov/compound/2244");
+    expect(linkCopyText(rows[1])).toBe("InChI=1S/C9H8O4");
+  });
+
+  it("writes every row as one labelled line", () => {
+    const rows = linkRows({ cid: 2244, inchi: "InChI=1S/C9H8O4" });
+    expect(linkRowsText(rows)).toBe(
+      "PubChem CID: 2244 https://pubchem.ncbi.nlm.nih.gov/compound/2244\n" +
+        "InChI: InChI=1S/C9H8O4",
+    );
+    expect(linkRowsText([])).toBe("");
   });
 });

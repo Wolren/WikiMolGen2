@@ -95,3 +95,15 @@ export function linkRows(compound: Compound): LinkRow[] {
   add("PubChem substance", compound.pubchem_substance);
   return rows;
 }
+
+/** Text one row copy action puts on the clipboard. */
+export function linkCopyText(row: LinkRow): string {
+  return row.href ?? row.value;
+}
+
+/** Every row as labelled lines for one clipboard load. */
+export function linkRowsText(rows: LinkRow[]): string {
+  return rows
+    .map((row) => `${row.label}: ${row.value}${row.href === undefined ? "" : ` ${row.href}`}`)
+    .join("\n");
+}
