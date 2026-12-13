@@ -27,6 +27,7 @@ import {
 } from "./context.js";
 import { linkCopyText, linkRows, linkRowsText, type LinkRow } from "./links.js";
 import { localIsoDate } from "./local-date.js";
+import { parseBoxPreview, renderPreview } from "./preview.js";
 import type { Compound } from "./pubchem.js";
 import { highlightWikitext } from "./wikitext-highlight.js";
 
@@ -36,24 +37,73 @@ let commonsDetails = loadCommonsDetails();
 /** Rows in the Chemical links table right now. */
 let currentLinkRows: LinkRow[] = [];
 
+/** Preview toggle state per generated box. */
+const previewOn = { drugbox: false, chembox: false };
+
+/** Show each preview host only while its toggle stands and a box stands. */
+function applyPreviewVisibility(): void {
+  dom.previewDrugboxHost.hidden = !previewOn.drugbox || dom.previewDrugboxHost.firstChild === null;
+  dom.previewChemboxHost.hidden = !previewOn.chembox || dom.previewChemboxHost.firstChild === null;
+}
+
+/** Wire one Preview toggle button to its host pane. */
+function bindPreviewToggle(
+  button: HTMLButtonElement,
+  key: "drugbox" | "chembox",
+): void {
+  button.addEventListener("click", () => {
+    previewOn[key] = !previewOn[key];
+    button.setAttribute("aria-expanded", String(previewOn[key]));
+    applyPreviewVisibility();
+  });
+}
+
+bindPreviewToggle(dom.previewDrugboxButton, "drugbox");
+bindPreviewToggle(dom.previewChemboxButton, "chembox");
+
 /** Show wikitext with token colours, the source text intact for Copy. */
 function setWikitext(node: HTMLElement, text: string): void {
   node.innerHTML = highlightWikitext(text);
 }
 
+/** Copy through a temporary field for origins with no async clipboard. */
+function copyWithFallback(text: string): boolean {
+  const active = document.activeElement;
+  const area = document.createElement("textarea");
+  area.value = text;
+  area.setAttribute("readonly", "");
+  area.style.position = "fixed";
+  area.style.top = "0";
+  area.style.opacity = "0";
+  document.body.append(area);
+  area.focus();
+  area.select();
+  let copied = false;
+  try {
+    copied = document.execCommand("copy");
+  } catch {
+    copied = false;
+  }
+  area.remove();
+  if (active instanceof HTMLElement) active.focus();
+  return copied;
+}
+
 /** Put text on the clipboard and name it in the status line. */
 function copyText(text: string, label: string): void {
   if (text === "") return;
+  const done = (): void => setStatus(`Copied the ${label}.`);
+  const fallback = (): void => {
+    if (copyWithFallback(text)) done();
+    else setStatus("The clipboard is not available in this browser.", true);
+  };
   // The async clipboard is absent on plain HTTP and in some embedded browsers.
   const clipboard = (navigator as Navigator & { clipboard?: Clipboard }).clipboard;
   if (clipboard === undefined) {
-    setStatus("The clipboard is not available in this browser.", true);
+    fallback();
     return;
   }
-  void clipboard.writeText(text).then(
-    () => setStatus(`Copied the ${label}.`),
-    () => setStatus("The clipboard is not available in this browser.", true),
-  );
+  void clipboard.writeText(text).then(done, fallback);
 }
 
 /** Copy one block, naming it in the status line. */
@@ -233,6 +283,9 @@ export function refreshOutput(): void {
     setWikitext(dom.outputDrugbox, "Load a compound to generate markup.");
     setWikitext(dom.outputChembox, "");
     setWikitext(dom.outputCommons, "");
+    renderPreview(dom.previewDrugboxHost, null);
+    renderPreview(dom.previewChemboxHost, null);
+    applyPreviewVisibility();
     syncFileNameField(null);
     renderLinks(null);
     dom.uploadCommons.hidden = true;
@@ -245,8 +298,20 @@ export function refreshOutput(): void {
   renderLinks(state.compound);
 
   // The boxes and the upload text share a panel: the article cites the file the text names.
-  setWikitext(dom.outputDrugbox, protein ? "" : drugbox(state.compoundJson, fileName));
-  setWikitext(dom.outputChembox, protein ? "" : chembox(state.compoundJson, fileName));
+  const drugText = protein ? "" : drugbox(state.compoundJson, fileName);
+  const chemText = protein ? "" : chembox(state.compoundJson, fileName);
+  setWikitext(dom.outputDrugbox, drugText);
+  setWikitext(dom.outputChembox, chemText);
+  const previewTitle = state.compound.name ?? state.compound.synonyms?.[0] ?? "";
+  renderPreview(
+    dom.previewDrugboxHost,
+    drugText === "" ? null : parseBoxPreview(drugText, previewTitle),
+  );
+  renderPreview(
+    dom.previewChemboxHost,
+    chemText === "" ? null : parseBoxPreview(chemText, previewTitle),
+  );
+  applyPreviewVisibility();
   const today = localIsoDate();
   const license = resolveLicense(kind);
   const commons = commonsInformation(

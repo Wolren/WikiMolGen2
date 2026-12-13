@@ -1,0 +1,112 @@
+import { describe, expect, it } from "vitest";
+import { parseBoxPreview } from "./preview.js";
+
+const DRUGBOX = [
+  "{{Infobox drug",
+  "| image = Aspirin-3D.png",
+  "| image_class = skin-invert-image",
+  "| width = 200px",
+  "",
+  "<!-- Clinical data -->",
+  "| tradename = Aspirin",
+  "| ATC_prefix = A01",
+  "| ATC_suffix = AD05",
+  "",
+  "<!-- Chemical data -->",
+  "| chemical_formula = C9H8O4",
+  "| C = 9",
+  "| H = 8",
+  "| molecular_weight = 180.16 g/mol",
+  "}}",
+].join("\n");
+
+const CHEMBOX = [
+  "{{Chembox",
+  "| ImageFile = Aspirin-2D.png",
+  "| ImageSize = 225px",
+  "| IUPACName = 2-acetoxybenzoic acid",
+  "|Section1={{Chembox Identifiers",
+  "| CASNo = 50-78-2",
+  "| PubChem = 2244",
+  "}}",
+  "|Section2={{Chembox Properties",
+  "| Formula = C9H8O4",
+  "| MolarMass = 180.16 g/mol",
+  "| LogP = 1.2",
+  "}}",
+  "|Section6={{Chembox Hazards",
+  "| HPhrases = {{H-phrases|302|319}}",
+  "| PPhrases = {{P-phrases|305}}",
+  "}}",
+  "}}",
+].join("\n");
+
+describe("parseBoxPreview", () => {
+  it("reads a drugbox into titled sections", () => {
+    const box = parseBoxPreview(DRUGBOX, "Aspirin");
+    expect(box?.kind).toBe("drugbox");
+    expect(box?.title).toBe("Aspirin");
+    expect(box?.image).toBe("Aspirin-3D.png");
+    expect(box?.sections.map((section) => section.heading)).toEqual([
+      "Clinical data",
+      "Chemical data",
+    ]);
+  });
+
+  it("merges the ATC prefix and suffix into one row", () => {
+    const box = parseBoxPreview(DRUGBOX, "Aspirin");
+    const clinical = box?.sections[0];
+    expect(clinical?.rows).toContainEqual({ label: "ATC code", value: "A01AD05" });
+  });
+
+  it("drops element count rows beside a formula row", () => {
+    const box = parseBoxPreview(DRUGBOX, "Aspirin");
+    const chemical = box?.sections[1];
+    expect(chemical?.rows).toEqual([
+      { label: "Formula", value: "C9H8O4" },
+      { label: "Molar mass", value: "180.16 g/mol" },
+    ]);
+  });
+
+  it("reads chembox sections and introductory names", () => {
+    const box = parseBoxPreview(CHEMBOX, "Aspirin");
+    expect(box?.kind).toBe("chembox");
+    expect(box?.image).toBe("Aspirin-2D.png");
+    expect(box?.intro).toEqual([{ label: "IUPAC name", value: "2-acetoxybenzoic acid" }]);
+    expect(box?.sections.map((section) => section.heading)).toEqual([
+      "Identifiers",
+      "Properties",
+      "Hazards",
+    ]);
+    expect(box?.sections[0]?.rows).toContainEqual({
+      label: "CAS number",
+      value: "50-78-2",
+    });
+  });
+
+  it("expands hazard phrase templates into statement codes", () => {
+    const box = parseBoxPreview(CHEMBOX, "Aspirin");
+    const hazards = box?.sections[2];
+    expect(hazards?.rows).toContainEqual({
+      label: "Hazard statements",
+      value: "H302, H319",
+    });
+    expect(hazards?.rows).toContainEqual({
+      label: "Precautionary statements",
+      value: "P305",
+    });
+  });
+
+  it("decodes escapes and wiki links in values", () => {
+    const box = parseBoxPreview(
+      "{{Chembox\n| IUPACName = acid {{!}} &#91;x&#93; [[Acid|acids]]\n|Section1={{Chembox Identifiers\n| CASNo = 50-78-2\n}}",
+      "",
+    );
+    expect(box?.intro).toEqual([{ label: "IUPAC name", value: "acid | [x] acids" }]);
+  });
+
+  it("returns null outside the two box templates", () => {
+    expect(parseBoxPreview("plain text", "Aspirin")).toBeNull();
+    expect(parseBoxPreview("", "Aspirin")).toBeNull();
+  });
+});

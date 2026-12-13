@@ -22,15 +22,23 @@ import {
   type Compound,
 } from "./pubchem.js";
 import { ProteinError, loadProtein, pdbIdOf, searchPdbByName, type ProteinRecord } from "./protein.js";
-import {
-  generationAvailable,
-  requestGeneration,
-  StructureServiceError,
-  waitForStructure,
-  type GenerationRequest,
-} from "./structures.js";
+import type { GenerationRequest } from "./structures.js";
 import { addRecent, loadRecent, saveRecent, type RecentFigure } from "./recent.js";
 import { applyMode, showMode } from "./view.js";
+
+/** Structure-service module chunk, fetched on the first generation offer. */
+type StructuresModule = typeof import("./structures.js");
+let structuresPromise: Promise<StructuresModule> | null = null;
+let structuresModule: StructuresModule | null = null;
+
+/** Load the structure-service module once per session. */
+function loadStructures(): Promise<StructuresModule> {
+  structuresPromise ??= import("./structures.js").then((mod) => {
+    structuresModule = mod;
+    return mod;
+  });
+  return structuresPromise;
+}
 
 /** The newest load owns the page; an older answer must not overwrite it. */
 let loadToken = 0;
@@ -428,10 +436,16 @@ function offerGeneration(key: string | undefined, compound: Compound): void {
   if (compound.smiles !== undefined) request.smiles = compound.smiles;
   generationTarget = { key, request };
   dom.generateRow.hidden = false;
-  dom.generateButton.disabled = !generationAvailable();
-  dom.generateNote.textContent = generationAvailable()
-    ? "PubChem has no 3D record for this compound. A prediction runs once on a Colab GPU and is cached."
-    : "PubChem has no 3D record for this compound, and this deployment has no structure service configured.";
+  dom.generateButton.disabled = true;
+  dom.generateNote.textContent =
+    "PubChem has no 3D record for this compound, and this deployment has no structure service configured.";
+  const target = generationTarget;
+  void loadStructures().then((mod) => {
+    if (generationTarget !== target || !mod.generationAvailable()) return;
+    dom.generateButton.disabled = false;
+    dom.generateNote.textContent =
+      "PubChem has no 3D record for this compound. A prediction runs once on a Colab GPU and is cached.";
+  }).catch(() => undefined);
 }
 
 /** Ask the service for a structure, wait for the file, then draw it. */
@@ -441,13 +455,14 @@ async function generateStructure(target: { key: string; request: GenerationReque
   dom.generateStatus.hidden = false;
   dom.generateStatus.textContent = "Asking the structure service…";
   try {
-    const state = await requestGeneration(target.request);
+    const structures = await loadStructures();
+    const state = await structures.requestGeneration(target.request);
     if (state === "busy") {
       dom.generateStatus.textContent =
         "The generator is busy with another structure. There is no queue, so try again when it finishes.";
       return;
     }
-    const bytes = await waitForStructure(target.key, {
+    const bytes = await structures.waitForStructure(target.key, {
       onTick: (elapsed) => {
         dom.generateStatus.textContent = `Waiting for the Colab run (${Math.round(elapsed / 1000)} s)…`;
       },
@@ -461,12 +476,15 @@ async function generateStructure(target: { key: string; request: GenerationReque
     await showGeneratedStructure(bytes, target.key);
   } catch (error) {
     dom.generateStatus.textContent =
-      error instanceof StructureServiceError
+      structuresModule !== null && error instanceof structuresModule.StructureServiceError
         ? error.message
         : `Generation failed: ${describe(error)}`;
   } finally {
     generating = false;
-    dom.generateButton.disabled = generationTarget === null || !generationAvailable();
+    dom.generateButton.disabled =
+      generationTarget === null ||
+      structuresModule === null ||
+      !structuresModule.generationAvailable();
   }
 }
 

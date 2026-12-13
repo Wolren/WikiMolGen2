@@ -7,9 +7,18 @@
 
 import { HttpError, NetworkError, requestBytes as fetchBytes, requestJson } from "./net.js";
 import { fetchMetadata, type SourceStatus } from "./sources.js";
-import { describeProvenance, fetchCachedStructure, fetchProvenance } from "./structures.js";
 
 const PUG = "https://pubchem.ncbi.nlm.nih.gov/rest/pug";
+
+/** Cached-structure module chunk, fetched on the first cache miss. */
+type StructuresModule = typeof import("./structures.js");
+let structuresPromise: Promise<StructuresModule> | null = null;
+
+/** Load the cached-structure module once per session. */
+function loadStructures(): Promise<StructuresModule> {
+  structuresPromise ??= import("./structures.js");
+  return structuresPromise;
+}
 
 /**
  * How long one PubChem request may take before the page gives up.
@@ -132,8 +141,7 @@ export async function loadCompound(identifier: string): Promise<PubChemResult> {
   const cid = properties.CID as number;
   const warnings: string[] = [];
 
-  // Both records are cheap and independent: the 3D one feeds the viewer, the 2D one feeds
-  // the skeletal depiction. Fetching them together keeps a load to one round trip.
+  // Fetch the 3D and 2D records together in one round trip.
   const [synonyms, three, two] = await Promise.all([
     fetchSynonyms(cid),
     requestBytes(`${PUG}/compound/cid/${cid}/record/SDF?record_type=3d`),
@@ -146,13 +154,15 @@ export async function loadCompound(identifier: string): Promise<PubChemResult> {
   if (three !== null) {
     structure = { name: `${cid}.sdf`, bytes: three };
   } else {
-    // A predicted structure, once made, is a static file, so it is tried before the
-    // flat record. Generation is only offered when neither exists.
-    const cached = inchikey === undefined ? null : await fetchCachedStructure(inchikey);
+    // A cached prediction wins over a fresh generation here.
+    const structures = await loadStructures();
+    const cached = inchikey === undefined ? null : await structures.fetchCachedStructure(inchikey);
     if (cached !== null) {
       structure = { name: `${cid}-predicted.sdf`, bytes: cached };
       const detail =
-        inchikey === undefined ? "" : describeProvenance(await fetchProvenance(inchikey));
+        inchikey === undefined
+          ? ""
+          : structures.describeProvenance(await structures.fetchProvenance(inchikey));
       warnings.push(
         "PubChem has no 3D record for this compound; showing a cached predicted structure" +
           `${detail === "" ? "" : ` (${detail})`}.`,
@@ -166,9 +176,7 @@ export async function loadCompound(identifier: string): Promise<PubChemResult> {
     }
   }
 
-  // Built without a `Compound` annotation on purpose: with
-  // `exactOptionalPropertyTypes` the literal would be checked against it before
-  // `compact` could drop the absent properties.
+  // The literal stays unannotated for exactOptionalPropertyTypes handling in compact.
   const compound = compact({
     cid,
     name: asString(properties.Title) ?? query,
@@ -283,8 +291,7 @@ export function looksLikeSmiles(value: string): boolean {
 
 /** Resolve a SMILES string to a CID, or `null` if PubChem does not know it. */
 async function tryCids(smiles: string): Promise<string | null> {
-  // A structure search is only worth trying for something that looks like a SMILES;
-  // otherwise every misspelled name costs a slow round trip.
+  // Structure searches run only for SMILES-shaped input.
   if (!looksLikeSmiles(smiles)) return null;
   const json = await requestOrNull(`${PUG}/compound/smiles/${encodeURIComponent(smiles)}/cids/JSON`);
   const cids = (json?.IdentifierList as { CID?: number[] } | undefined)?.CID;

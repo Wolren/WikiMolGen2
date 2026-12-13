@@ -533,6 +533,59 @@
   color: var(--danger);
 }
 
+/* Rendered box preview, in fixed Wikipedia infobox colours. */
+.box-preview {
+  margin-top: 8px;
+}
+
+.wiki-preview {
+  width: min(320px, 100%);
+  border: 1px solid #a2a9b1;
+  border-collapse: collapse;
+  background: #f8f9fa;
+  color: #202122;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.wiki-preview th,
+.wiki-preview td {
+  padding: 3px 6px;
+  border: 1px solid #a2a9b1;
+  vertical-align: top;
+}
+
+.wiki-preview .wp-title {
+  background: #eaecf0;
+  font-size: 14px;
+  text-align: center;
+}
+
+.wiki-preview .wp-image {
+  color: #54595d;
+  text-align: center;
+}
+
+.wiki-preview .wp-section {
+  background: #eaecf0;
+  text-align: center;
+}
+
+.wiki-preview--chembox .wp-section {
+  background: #f8eaba;
+}
+
+.wiki-preview .wp-label {
+  width: 38%;
+  background: #eaecf0;
+  font-weight: 600;
+  text-align: left;
+}
+
+.wiki-preview--chembox .wp-label {
+  background: transparent;
+}
+
 .upload-link {
   display: block;
   width: fit-content;

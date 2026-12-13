@@ -675,21 +675,41 @@
           <section id="block-drugbox" class="output-block">
             <div class="output-title">
               <h2>Infobox drug</h2>
+              <button
+                id="preview-drugbox"
+                type="button"
+                class="copy-all-button"
+                aria-expanded="false"
+                aria-controls="preview-drugbox-pane"
+              >
+                Preview
+              </button>
             </div>
             <div class="code-box">
               <pre id="wikitext-drugbox" class="wikitext" tabindex="0">Load a compound to generate markup.</pre>
               <button id="copy-drugbox" type="button" class="copy-button" aria-label="Copy the drug infobox">Copy</button>
             </div>
+            <div id="preview-drugbox-pane" class="box-preview" hidden></div>
           </section>
 
           <section id="block-chembox" class="output-block">
             <div class="output-title">
               <h2>Chembox</h2>
+              <button
+                id="preview-chembox"
+                type="button"
+                class="copy-all-button"
+                aria-expanded="false"
+                aria-controls="preview-chembox-pane"
+              >
+                Preview
+              </button>
             </div>
             <div class="code-box">
               <pre id="wikitext-chembox" class="wikitext" tabindex="0"></pre>
               <button id="copy-chembox" type="button" class="copy-button" aria-label="Copy the chembox">Copy</button>
             </div>
+            <div id="preview-chembox-pane" class="box-preview" hidden></div>
           </section>
 
           <section id="block-commons" class="output-block">

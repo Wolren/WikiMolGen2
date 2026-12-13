@@ -45,7 +45,6 @@ import {
 } from "./protein-options.js";
 import { Renderer, RendererUnavailable } from "./renderer.js";
 import { applyMode, queueDepiction, setMode, showEmptyStage, showMode, zoomScene } from "./view.js";
-import { bindBatch } from "./batch.js";
 import { bindExport, exportFigure } from "./figure.js";
 import { bindFullscreen } from "./fullscreen.js";
 import { bindKeyboard } from "./keyboard.js";
@@ -229,21 +228,23 @@ bindOrientation(() => {
     setStatus(`Orientation failed: ${describe(error)}`, true),
   );
 });
-bindBatch({
-  beforeRun: () => {
-    if (state.mode !== "2d") return;
-    state.mode = "3d";
-    applyMode();
-  },
-  onFinished: () => {
-    dom.mode2d.disabled = state.depictionSource === null;
-    renderLooks();
-    syncAppearance();
-    applyMode();
-    refreshOutput();
-    dom.exportButton.disabled = false;
-  },
-});
+void import("./batch.js").then((mod) =>
+  mod.bindBatch({
+    beforeRun: () => {
+      if (state.mode !== "2d") return;
+      state.mode = "3d";
+      applyMode();
+    },
+    onFinished: () => {
+      dom.mode2d.disabled = state.depictionSource === null;
+      renderLooks();
+      syncAppearance();
+      applyMode();
+      refreshOutput();
+      dom.exportButton.disabled = false;
+    },
+  }),
+);
 bindFullscreen();
 /** Coalesce rapid theme previews into one stage message per frame. */
 let stageTintScheduled = false;

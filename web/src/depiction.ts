@@ -25,7 +25,6 @@ import {
   saveDepictionPresets,
   type DepictionPreset,
 } from "./depiction-presets.js";
-import { depictWithRdkit, RdkitLoadError } from "./rdkit.js";
 import { attachDepictionZoom, detachDepictionZoom } from "./depiction-zoom.js";
 import { newId, uniqueName } from "./names.js";
 
@@ -51,6 +50,26 @@ export interface DepictionResult {
 
 /** A failed RDKit load is not retried for every drawing in the session. */
 let rdkitUnavailable = false;
+
+/** RDKit module chunk, fetched on the first 2D build. */
+type RdkitModule = typeof import("./rdkit.js");
+let rdkitPromise: Promise<RdkitModule> | null = null;
+let rdkitLoadError: RdkitModule["RdkitLoadError"] | null = null;
+
+/** Load the RDKit module once, marking a failed load for the session. */
+function loadRdkitModule(): Promise<RdkitModule> {
+  rdkitPromise ??= import("./rdkit.js").then(
+    (mod) => {
+      rdkitLoadError = mod.RdkitLoadError;
+      return mod;
+    },
+    (error: unknown) => {
+      rdkitUnavailable = true;
+      throw error;
+    },
+  );
+  return rdkitPromise;
+}
 
 /** The SVG last placed in the stage, so a redraw of the same file keeps its zoom. */
 let shownSvg: string | null = null;
@@ -364,7 +383,8 @@ export async function buildDepiction(
   let rdkitError = "RDKit was skipped after an earlier failure";
   if (!rdkitUnavailable) {
     try {
-      const svg = await depictWithRdkit(sdf, DEPICTION_WIDTH, DEPICTION_HEIGHT, inks, {
+      const rdkit = await loadRdkitModule();
+      const svg = await rdkit.depictWithRdkit(sdf, DEPICTION_WIDTH, DEPICTION_HEIGHT, inks, {
         monochrome: settings.monochrome,
         bondWidth: settings.bondWidth,
         labelSize: settings.labelSize,
@@ -393,7 +413,7 @@ export async function buildDepiction(
       };
     } catch (error) {
       // One unreadable record must not disable RDKit for the rest of the session.
-      if (error instanceof RdkitLoadError) rdkitUnavailable = true;
+      if (rdkitLoadError !== null && error instanceof rdkitLoadError) rdkitUnavailable = true;
       rdkitError = error instanceof Error ? error.message : String(error);
     }
   }
