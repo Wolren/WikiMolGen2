@@ -572,6 +572,24 @@
   text-align: center;
 }
 
+.wiki-preview .wp-image-art {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 200px;
+}
+
+.wiki-preview .wp-image svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 200px;
+}
+
+.wiki-preview .wp-image-name {
+  margin-top: 2px;
+}
+
 .wiki-preview .wp-section {
   background: #ddd;
   text-align: center;

@@ -23,6 +23,10 @@ export interface PreviewBox {
   kind: "chembox" | "drugbox";
   title: string;
   image: string;
+  /** Inline 2D drawing markup, supplied by the caller when one stands. */
+  imageSvg?: string;
+  /** Object URL of a captured 3D frame, supplied by the caller. */
+  imageUrl?: string;
   intro: PreviewRow[];
   sections: PreviewSection[];
 }
@@ -255,7 +259,30 @@ export function renderPreview(host: HTMLElement, box: PreviewBox | null): void {
   const table = document.createElement("table");
   table.className = `wiki-preview wiki-preview--${box.kind}`;
   wideRow(table, box.title === "" ? (box.kind === "chembox" ? "Chembox" : "Infobox drug") : box.title, "wp-title");
-  if (box.image !== "") wideRow(table, box.image, "wp-image");
+  if (box.image !== "" || box.imageSvg !== undefined || box.imageUrl !== undefined) {
+    const row = table.insertRow();
+    const cell = row.insertCell();
+    cell.colSpan = 2;
+    cell.className = "wp-image";
+    if (box.imageSvg !== undefined) {
+      const holder = document.createElement("div");
+      holder.className = "wp-image-art";
+      holder.innerHTML = box.imageSvg;
+      cell.append(holder);
+    } else if (box.imageUrl !== undefined) {
+      const img = document.createElement("img");
+      img.className = "wp-image-art";
+      img.src = box.imageUrl;
+      img.alt = box.image;
+      cell.append(img);
+    }
+    if (box.image !== "") {
+      const caption = document.createElement("div");
+      caption.className = "wp-image-name";
+      caption.textContent = box.image;
+      cell.append(caption);
+    }
+  }
   for (const row of box.intro) dataRow(table, row);
   for (const section of box.sections) {
     wideRow(table, section.heading, "wp-section");

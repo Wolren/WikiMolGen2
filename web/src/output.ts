@@ -27,7 +27,7 @@ import {
 } from "./context.js";
 import { linkCopyText, linkRows, linkRowsText, type LinkRow } from "./links.js";
 import { localIsoDate } from "./local-date.js";
-import { parseBoxPreview, renderPreview } from "./preview.js";
+import { parseBoxPreview, renderPreview, type PreviewBox } from "./preview.js";
 import type { Compound } from "./pubchem.js";
 import { highlightWikitext } from "./wikitext-highlight.js";
 
@@ -40,10 +40,52 @@ let currentLinkRows: LinkRow[] = [];
 /** Preview toggle state per generated box. */
 const previewOn = { drugbox: false, chembox: false };
 
+/** Captured 3D frame URL for the previews, and the load it came from. */
+let previewImageUrl: string | null = null;
+let previewImageKey = "";
+
+/** Release the captured frame URL and forget its load key. */
+function clearPreviewImage(): void {
+  if (previewImageUrl !== null) URL.revokeObjectURL(previewImageUrl);
+  previewImageUrl = null;
+  previewImageKey = "";
+}
+
+/** Capture one small 3D frame for the previews, once per load and mode. */
+async function capturePreviewImage(): Promise<void> {
+  if (state.mode === "2d" || state.viewer === null || state.compound === null) return;
+  const key = `${state.compoundJson}|${state.mode}`;
+  if (key === previewImageKey) return;
+  previewImageKey = key;
+  try {
+    const blob = await state.viewer.exportPng({
+      width: 320,
+      height: 240,
+      transparent: false,
+      background: state.look?.appearance.background ?? dom.background.value,
+    });
+    if (previewImageKey !== key) return;
+    clearPreviewImage();
+    previewImageKey = key;
+    previewImageUrl = URL.createObjectURL(blob);
+    refreshOutput();
+  } catch {
+    previewImageUrl = null;
+  }
+}
+
 /** Show each preview host only while its toggle stands and a box stands. */
 function applyPreviewVisibility(): void {
   dom.previewDrugboxHost.hidden = !previewOn.drugbox || dom.previewDrugboxHost.firstChild === null;
   dom.previewChemboxHost.hidden = !previewOn.chembox || dom.previewChemboxHost.firstChild === null;
+}
+
+/** Attach the live drawing to one parsed box. */
+function withPreviewImage(box: PreviewBox | null): PreviewBox | null {
+  if (box === null) return null;
+  if (state.mode === "2d" && state.depiction !== null) box.imageSvg = state.depiction.svg;
+  else if (previewImageUrl !== null) box.imageUrl = previewImageUrl;
+  return box;
 }
 
 /** Wire one Preview toggle button to its host pane. */
@@ -55,6 +97,7 @@ function bindPreviewToggle(
     previewOn[key] = !previewOn[key];
     button.setAttribute("aria-expanded", String(previewOn[key]));
     applyPreviewVisibility();
+    if (previewOn[key]) void capturePreviewImage();
   });
 }
 
@@ -283,6 +326,7 @@ export function refreshOutput(): void {
     setWikitext(dom.outputDrugbox, "Load a compound to generate markup.");
     setWikitext(dom.outputChembox, "");
     setWikitext(dom.outputCommons, "");
+    clearPreviewImage();
     renderPreview(dom.previewDrugboxHost, null);
     renderPreview(dom.previewChemboxHost, null);
     applyPreviewVisibility();
@@ -305,13 +349,14 @@ export function refreshOutput(): void {
   const previewTitle = state.compound.name ?? state.compound.synonyms?.[0] ?? "";
   renderPreview(
     dom.previewDrugboxHost,
-    drugText === "" ? null : parseBoxPreview(drugText, previewTitle),
+    drugText === "" ? null : withPreviewImage(parseBoxPreview(drugText, previewTitle)),
   );
   renderPreview(
     dom.previewChemboxHost,
-    chemText === "" ? null : parseBoxPreview(chemText, previewTitle),
+    chemText === "" ? null : withPreviewImage(parseBoxPreview(chemText, previewTitle)),
   );
   applyPreviewVisibility();
+  if (previewOn.drugbox || previewOn.chembox) void capturePreviewImage();
   const today = localIsoDate();
   const license = resolveLicense(kind);
   const commons = commonsInformation(
