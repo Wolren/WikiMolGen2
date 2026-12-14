@@ -59,6 +59,20 @@ describe("parseBoxPreview", () => {
     expect(clinical?.rows).toContainEqual({ label: "ATC code", value: "A01AD05" });
   });
 
+  it("merges the InChI key into the drugbox InChI row", () => {
+    const text = DRUGBOX.replace(
+      "| molecular_weight = 180.16 g/mol",
+      "| StdInChI = InChI=1S/C9H8O4\n| StdInChIKey = BSYNRYMUTXBXSQ-UHFFFAOYSA-N\n| molecular_weight = 180.16 g/mol",
+    );
+    const box = parseBoxPreview(text, "Aspirin");
+    const chemical = box?.sections[1];
+    expect(chemical?.rows).toContainEqual({
+      label: "InChI",
+      value: "InChI=1S/C9H8O4 BSYNRYMUTXBXSQ-UHFFFAOYSA-N",
+    });
+    expect(chemical?.rows.some((row) => row.label === "InChIKey")).toBe(false);
+  });
+
   it("drops element count rows beside a formula row", () => {
     const box = parseBoxPreview(DRUGBOX, "Aspirin");
     const chemical = box?.sections[1];

@@ -212,6 +212,13 @@ export function parseBoxPreview(text: string, title: string): PreviewBox | null 
         continue;
       }
     }
+    if (kind === "drugbox" && name === "StdInChIKey") {
+      const inchi = target().find((row) => row.label === "InChI");
+      if (inchi !== undefined) {
+        inchi.value += ` ${value}`;
+        continue;
+      }
+    }
     target().push({ name, label: labelFor(kind, name), value });
   }
   box.intro = rawIntro.map(({ label, value }) => ({ label, value }));
@@ -253,6 +260,13 @@ export function renderPreview(host: HTMLElement, box: PreviewBox | null): void {
   for (const section of box.sections) {
     wideRow(table, section.heading, "wp-section");
     for (const row of section.rows) dataRow(table, row);
+  }
+  if (box.kind === "chembox") {
+    wideRow(
+      table,
+      "Except where otherwise noted, data are given for materials in their standard state (at 25 °C [77 °F], 100 kPa).",
+      "wp-footer",
+    );
   }
   host.append(table);
 }

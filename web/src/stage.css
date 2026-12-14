@@ -545,7 +545,7 @@
   background: #f8f9fa;
   color: #202122;
   font-size: 12px;
-  line-height: 1.45;
+  line-height: 1.5;
 }
 
 .wiki-preview th,
@@ -557,8 +557,14 @@
 
 .wiki-preview .wp-title {
   background: #eaecf0;
-  font-size: 14px;
+  font-size: 15px;
   text-align: center;
+}
+
+.wiki-preview--chembox .wp-title {
+  background: transparent;
+  font-size: 125%;
+  font-weight: 700;
 }
 
 .wiki-preview .wp-image {
@@ -567,7 +573,7 @@
 }
 
 .wiki-preview .wp-section {
-  background: #eaecf0;
+  background: #ddd;
   text-align: center;
 }
 
@@ -576,7 +582,7 @@
 }
 
 .wiki-preview .wp-label {
-  width: 38%;
+  width: 40%;
   background: #eaecf0;
   font-weight: 600;
   text-align: left;
@@ -584,6 +590,23 @@
 
 .wiki-preview--chembox .wp-label {
   background: transparent;
+}
+
+.wiki-preview .wp-footer {
+  color: #54595d;
+  font-size: 11px;
+  text-align: center;
+}
+
+/* Infobox drug sits on spacing alone, with grey section bars. */
+.wiki-preview--drugbox {
+  border-collapse: separate;
+  border-spacing: 3px;
+}
+
+.wiki-preview--drugbox th,
+.wiki-preview--drugbox td {
+  border: none;
 }
 
 .upload-link {
