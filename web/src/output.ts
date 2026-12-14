@@ -24,7 +24,9 @@ import {
   state,
   structureKind,
   type StructureKindId,
+  withTimeout,
 } from "./context.js";
+import { readFigureSettings, renderFigure } from "./figure.js";
 import { linkCopyText, linkRows, linkRowsText, type LinkRow } from "./links.js";
 import { localIsoDate } from "./local-date.js";
 import { parseBoxPreview, renderPreview, type PreviewBox } from "./preview.js";
@@ -51,23 +53,28 @@ function clearPreviewImage(): void {
   previewImageKey = "";
 }
 
-/** Capture one small 3D frame for the previews, once per load and mode. */
+/** Capture one small composed 3D figure for the previews, once per load. */
 async function capturePreviewImage(): Promise<void> {
   if (state.mode === "2d" || state.viewer === null || state.compound === null) return;
+  const viewer = state.viewer;
   const key = `${state.compoundJson}|${state.mode}`;
   if (key === previewImageKey) return;
   previewImageKey = key;
   try {
-    const blob = await state.viewer.exportPng({
-      width: 320,
-      height: 240,
-      transparent: false,
-      background: state.look?.appearance.background ?? dom.background.value,
-    });
+    const settings = readFigureSettings();
+    const figure = await withTimeout(
+      renderFigure(
+        viewer,
+        { ...settings, width: 480, quality: 1, transparent: false, labels: false, scaleBar: false },
+        "preview.png",
+      ),
+      30_000,
+      "The preview render did not finish.",
+    );
     if (previewImageKey !== key) return;
     clearPreviewImage();
     previewImageKey = key;
-    previewImageUrl = URL.createObjectURL(blob);
+    previewImageUrl = URL.createObjectURL(new Blob([figure.bytes as BlobPart], { type: "image/png" }));
     refreshOutput();
   } catch {
     previewImageUrl = null;

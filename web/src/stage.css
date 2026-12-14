@@ -533,7 +533,7 @@
   color: var(--danger);
 }
 
-/* Rendered box preview, in fixed Wikipedia infobox colours. */
+/* Rendered box preview, in Wikipedia infobox colours for the active scheme. */
 .box-preview {
   margin-top: 8px;
 }
@@ -542,6 +542,7 @@
   width: min(320px, 100%);
   border: 1px solid #a2a9b1;
   border-collapse: collapse;
+  table-layout: fixed;
   background: #f8f9fa;
   color: #202122;
   font-size: 12px;
@@ -552,6 +553,7 @@
 .wiki-preview td {
   padding: 3px 6px;
   border: 1px solid #a2a9b1;
+  overflow-wrap: anywhere;
   vertical-align: top;
 }
 
@@ -568,6 +570,8 @@
 }
 
 .wiki-preview .wp-image {
+  overflow: hidden;
+  padding: 8px;
   color: #54595d;
   text-align: center;
 }
@@ -577,6 +581,7 @@
   width: 100%;
   height: auto;
   max-height: 200px;
+  object-fit: contain;
 }
 
 .wiki-preview .wp-image svg {
@@ -625,6 +630,54 @@
 .wiki-preview--drugbox th,
 .wiki-preview--drugbox td {
   border: none;
+}
+
+/* Night preview colours follow the active page scheme. */
+[data-scheme="dark"] .wiki-preview {
+  background: #1d1f24;
+  color: #eaecf0;
+  border-color: #72777d;
+}
+
+[data-scheme="dark"] .wiki-preview th,
+[data-scheme="dark"] .wiki-preview td {
+  border-color: #72777d;
+}
+
+[data-scheme="dark"] .wiki-preview .wp-title {
+  background: #27292d;
+}
+
+[data-scheme="dark"] .wiki-preview--chembox .wp-title {
+  background: transparent;
+}
+
+[data-scheme="dark"] .wiki-preview .wp-section {
+  background: #3d3f45;
+}
+
+[data-scheme="dark"] .wiki-preview--chembox .wp-section {
+  background: #54431f;
+  color: #f8eaba;
+}
+
+[data-scheme="dark"] .wiki-preview .wp-label {
+  background: #27292d;
+}
+
+[data-scheme="dark"] .wiki-preview--chembox .wp-label {
+  background: transparent;
+}
+
+[data-scheme="dark"] .wiki-preview .wp-image,
+[data-scheme="dark"] .wiki-preview .wp-footer {
+  color: #a2a9b1;
+}
+
+/* The generated files carry skin-invert-image for night reading. */
+[data-scheme="dark"] .wiki-preview img.wp-image-art,
+[data-scheme="dark"] .wiki-preview .wp-image svg {
+  filter: invert(1);
 }
 
 .upload-link {
