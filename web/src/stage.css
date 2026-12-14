@@ -11,7 +11,8 @@
 
 /* Full screen: the stage is the fullscreen element, so the card styling drops away and
    the canvas gets the whole screen below its own toolbar. */
-.stage:fullscreen {
+.stage:fullscreen,
+.stage.is-overlay-fullscreen {
   width: 100vw;
   height: 100vh;
   max-height: none;
@@ -20,8 +21,16 @@
   background: var(--stage-tint);
 }
 
-.stage:fullscreen .stage-bar {
+.stage:fullscreen .stage-bar,
+.stage.is-overlay-fullscreen .stage-bar {
   flex: none;
+}
+
+/* Overlay form used inside F11, leaving the browser state untouched. */
+.stage.is-overlay-fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
 }
 
 /* Mode switch and the one-line note about the current view. */
