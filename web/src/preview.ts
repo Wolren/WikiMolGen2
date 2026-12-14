@@ -10,6 +10,8 @@
 export interface PreviewRow {
   label: string;
   value: string;
+  /** A spanning subheading row inside a section. */
+  subheader?: boolean;
 }
 
 /** One headed group of rows in a preview box. */
@@ -67,8 +69,8 @@ const CHEMBOX_LABELS: Record<string, string> = {
   Solubility: "Solubility",
   LogP: "log P",
   FlashPt: "Flash point",
-  GHSPictograms: "GHS pictograms",
-  GHSSignalWord: "GHS signal word",
+  GHSPictograms: "Pictograms",
+  GHSSignalWord: "Signal word",
   HPhrases: "Hazard statements",
   PPhrases: "Precautionary statements",
   ATCCodePrefix: "ATC code",
@@ -153,18 +155,73 @@ function labelFor(kind: PreviewBox["kind"], name: string): string {
 }
 
 /** Strip construction fields from finished sections. */
-function finishSections(raw: { heading: string; rows: RawRow[] }[]): PreviewSection[] {
+function finishSections(
+  kind: PreviewBox["kind"],
+  raw: { heading: string; rows: RawRow[] }[],
+): PreviewSection[] {
   const sections: PreviewSection[] = [];
   for (const section of raw) {
     const hasFormula = section.rows.some(
       (row) => row.label === "Molecular formula" || row.label === "Formula",
     );
-    const rows = section.rows
-      .filter((row) => !(hasFormula && ELEMENT.test(row.name)))
-      .map(({ label, value }) => ({ label, value }));
+    const order = ROW_ORDER[`${kind}:${section.heading}`] ?? [];
+    const kept = section.rows
+      .map((row, index) => ({ row, index }))
+      .filter(({ row }) => !(hasFormula && ELEMENT.test(row.name)))
+      .sort((a, b) => {
+        const rank = (name: string): number => {
+          const at = order.indexOf(name);
+          return at === -1 ? order.length : at;
+        };
+        return rank(a.row.name) - rank(b.row.name) || a.index - b.index;
+      })
+      .map(({ row }) => row);
+    if (kind === "chembox" && section.heading === "Pharmacology") {
+      const pkAt = kept.findIndex((row) => PHARMACOKINETIC_ROWS.has(row.name));
+      if (pkAt > 0) {
+        kept.splice(pkAt, 0, { name: "__pk", label: "Pharmacokinetics", value: "", subheader: true });
+      }
+    }
+    const rows = kept.map(({ label, value, subheader }) => ({
+      label,
+      value,
+      ...(subheader ? { subheader: true } : {}),
+    }));
     if (rows.length > 0) sections.push({ heading: section.heading, rows });
   }
   return sections;
+}
+
+/** Row order from the matching Wikipedia templates. */
+const ROW_ORDER: Record<string, string[]> = {
+  "chembox:Identifiers": ["CASNo", "ChEBI", "ChEMBL", "ChemSpiderID", "DrugBank", "KEGG", "PubChem", "PubChemSubstance", "UNII", "StdInChI", "StdInChIKey", "SMILES"],
+  "chembox:Properties": ["Formula", "MolarMass", "Appearance", "Density", "MeltingPt", "BoilingPt", "Solubility", "LogP"],
+  "chembox:Pharmacology": ["ATCCodePrefix", "Drug_class", "Legal_status", "AdminRoutes", "Bioavail", "ProteinBound", "Metabolism", "HalfLife", "Excretion"],
+  "chembox:Hazards": ["GHSPictograms", "GHSSignalWord", "HPhrases", "PPhrases", "FlashPt"],
+  "drugbox:Clinical data": ["tradename", "pregnancy_category", "routes_of_administration", "class", "ATC_prefix"],
+  "drugbox:Legal status": ["legal_status"],
+  "drugbox:Pharmacokinetic data": ["bioavailability", "protein_bound", "metabolism", "elimination_half-life", "excretion"],
+  "drugbox:Identifiers": ["CAS_number", "PubChem", "PubChemSubstance", "DrugBank", "ChemSpiderID", "UNII", "KEGG", "ChEBI", "ChEMBL", "synonyms"],
+  "drugbox:Chemical data": ["IUPAC_name", "chemical_formula", "molecular_weight", "SMILES", "StdInChI"],
+  "drugbox:Physical data": ["density", "melting_point", "boiling_point", "solubility"],
+};
+
+/** Pharmacology parameters grouped under the pharmacokinetics subheader. */
+const PHARMACOKINETIC_ROWS = new Set(["Bioavail", "ProteinBound", "Metabolism", "HalfLife", "Excretion"]);
+
+/** Move drugbox structure strings from Identifiers into Chemical data. */
+function regroupDrugbox(raw: { heading: string; rows: RawRow[] }[]): void {
+  const identifiers = raw.find((section) => section.heading === "Identifiers");
+  if (identifiers === undefined) return;
+  const moved = identifiers.rows.filter((row) => row.name === "SMILES" || row.name === "StdInChI");
+  if (moved.length === 0) return;
+  identifiers.rows = identifiers.rows.filter((row) => !moved.includes(row));
+  let chemical = raw.find((section) => section.heading === "Chemical data");
+  if (chemical === undefined) {
+    chemical = { heading: "Chemical data", rows: [] };
+    raw.splice(raw.indexOf(identifiers) + 1, 0, chemical);
+  }
+  chemical.rows.push(...moved);
 }
 
 /** Element symbol parameter names, matched against the first 118 symbols. */
@@ -198,8 +255,9 @@ export function parseBoxPreview(text: string, title: string): PreviewBox | null 
     const param = /^\s*\|\s*([^=|]+?)\s*=\s*(.*)$/.exec(line);
     if (param === null) continue;
     const name = (param[1] ?? "").trim();
-    const value = cleanValue(param[2] ?? "");
+    let value = cleanValue(param[2] ?? "");
     if (value === "") continue;
+    if (name === "GHSPictograms") value = value.replace(/(GHS\d{2})(?=GHS)/g, "$1 ");
 
     if (kind === "chembox" && /^Section\d+$/.test(name)) {
       const called = /^\{\{\s*(?:Chembox\s+)?([^{}|]+)/.exec(param[2] ?? "");
@@ -234,7 +292,8 @@ export function parseBoxPreview(text: string, title: string): PreviewBox | null 
     target().push({ name, label: labelFor(kind, name), value });
   }
   box.intro = rawIntro.map(({ label, value }) => ({ label, value }));
-  box.sections = finishSections(rawSections);
+  if (kind === "drugbox") regroupDrugbox(rawSections);
+  box.sections = finishSections(kind, rawSections);
   return box;
 }
 
@@ -248,7 +307,11 @@ function wideRow(table: HTMLTableElement, text: string, cls: string): void {
 }
 
 /** One label and value row in a preview table. */
-function dataRow(table: HTMLTableElement, row: PreviewRow): void {
+function dataRow(
+  table: HTMLTableElement,
+  row: PreviewRow,
+  hrefs?: ReadonlyMap<string, string>,
+): void {
   const line = table.insertRow();
   const label = document.createElement("th");
   label.scope = "row";
@@ -257,11 +320,25 @@ function dataRow(table: HTMLTableElement, row: PreviewRow): void {
   line.append(label);
   const value = line.insertCell();
   value.className = "wp-value";
-  value.textContent = row.value;
+  const href = hrefs?.get(row.label);
+  if (href === undefined) {
+    value.textContent = row.value;
+  } else {
+    const link = document.createElement("a");
+    link.href = href;
+    link.target = "_blank";
+    link.rel = "noreferrer";
+    link.textContent = row.value;
+    value.append(link);
+  }
 }
 
 /** Lay one parsed box out as a Wikipedia-style table in the host. */
-export function renderPreview(host: HTMLElement, box: PreviewBox | null): void {
+export function renderPreview(
+  host: HTMLElement,
+  box: PreviewBox | null,
+  hrefs?: ReadonlyMap<string, string>,
+): void {
   host.replaceChildren();
   if (box === null) return;
   const table = document.createElement("table");
@@ -302,7 +379,10 @@ export function renderPreview(host: HTMLElement, box: PreviewBox | null): void {
   for (const row of box.intro) dataRow(table, row);
   for (const section of box.sections) {
     wideRow(table, section.heading, "wp-section");
-    for (const row of section.rows) dataRow(table, row);
+    for (const row of section.rows) {
+      if (row.subheader) wideRow(table, row.label, "wp-subsection");
+      else dataRow(table, row, hrefs);
+    }
   }
   if (box.kind === "chembox") {
     wideRow(
@@ -310,6 +390,7 @@ export function renderPreview(host: HTMLElement, box: PreviewBox | null): void {
       "Except where otherwise noted, data are given for materials in their standard state (at 25 °C [77 °F], 100 kPa).",
       "wp-footer",
     );
+    wideRow(table, "Infobox references", "wp-footer wp-references");
   }
   host.append(table);
 }

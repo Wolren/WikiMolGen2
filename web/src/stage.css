@@ -573,7 +573,6 @@
   overflow: hidden;
   padding: 8px;
   background: transparent;
-  color: #54595d;
   text-align: center;
 }
 
@@ -596,6 +595,7 @@
 
 .wiki-preview .wp-image-name {
   margin-top: 2px;
+  font-style: italic;
 }
 
 .wiki-preview .wp-section {
@@ -619,9 +619,19 @@
 }
 
 .wiki-preview .wp-footer {
-  color: #54595d;
+  background: #f8eaba;
   font-size: 11px;
+  text-align: left;
+}
+
+.wiki-preview .wp-references {
   text-align: center;
+}
+
+.wiki-preview .wp-subsection {
+  background: #eaeaea;
+  font-weight: 600;
+  text-align: left;
 }
 
 /* Infobox drug sits on spacing alone, with grey section bars. */
@@ -672,9 +682,13 @@
   background: transparent;
 }
 
-[data-scheme="dark"] .wiki-preview .wp-image,
 [data-scheme="dark"] .wiki-preview .wp-footer {
-  color: #a2a9b1;
+  background: #54431f;
+  color: #f8eaba;
+}
+
+[data-scheme="dark"] .wiki-preview .wp-subsection {
+  background: #27292d;
 }
 
 /* Night drawings recolour black ink, keeping atom colours true. */

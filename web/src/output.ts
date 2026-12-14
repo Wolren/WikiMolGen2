@@ -372,13 +372,29 @@ export function refreshOutput(): void {
     lastStageAspect = stageRect.width / stageRect.height;
   }
   const previewTitle = state.compound.name ?? state.compound.synonyms?.[0] ?? "";
+  const previewHrefs = new Map<string, string>();
+  for (const row of linkRows(state.compound)) {
+    if (row.href !== undefined) previewHrefs.set(row.label, row.href);
+  }
+  const hrefAliases: Record<string, string> = {
+    "CAS number": "CAS",
+    "ChemSpider ID": "ChemSpider",
+    "DrugBank ID": "DrugBank",
+    "KEGG ID": "KEGG",
+  };
+  for (const [label, linkLabel] of Object.entries(hrefAliases)) {
+    const href = previewHrefs.get(linkLabel);
+    if (href !== undefined) previewHrefs.set(label, href);
+  }
   renderPreview(
     dom.previewDrugboxHost,
     drugText === "" ? null : withPreviewImage(parseBoxPreview(drugText, previewTitle)),
+    previewHrefs,
   );
   renderPreview(
     dom.previewChemboxHost,
     chemText === "" ? null : withPreviewImage(parseBoxPreview(chemText, previewTitle)),
+    previewHrefs,
   );
   applyPreviewVisibility();
   if (previewOn.drugbox || previewOn.chembox) void capturePreviewImages();
