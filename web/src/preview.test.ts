@@ -86,6 +86,7 @@ describe("parseBoxPreview", () => {
     const box = parseBoxPreview(CHEMBOX, "Aspirin");
     expect(box?.kind).toBe("chembox");
     expect(box?.image).toBe("Aspirin-2D.png");
+    expect(box?.images).toEqual([]);
     expect(box?.intro).toEqual([{ label: "IUPAC name", value: "2-acetoxybenzoic acid" }]);
     expect(box?.sections.map((section) => section.heading)).toEqual([
       "Identifiers",

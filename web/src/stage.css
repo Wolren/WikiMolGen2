@@ -572,6 +572,7 @@
 .wiki-preview .wp-image {
   overflow: hidden;
   padding: 8px;
+  background: transparent;
   color: #54595d;
   text-align: center;
 }
@@ -674,10 +675,13 @@
   color: #a2a9b1;
 }
 
-/* The generated files carry skin-invert-image for night reading. */
-[data-scheme="dark"] .wiki-preview img.wp-image-art,
-[data-scheme="dark"] .wiki-preview .wp-image svg {
-  filter: invert(1);
+/* Night drawings recolour black ink, keeping atom colours true. */
+[data-scheme="dark"] .wiki-preview .wp-image svg path[style*="stroke:#000000"] {
+  stroke: #eaecf0 !important;
+}
+
+[data-scheme="dark"] .wiki-preview .wp-image svg path[fill="#000000"] {
+  fill: #eaecf0 !important;
 }
 
 .upload-link {

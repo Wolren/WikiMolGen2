@@ -145,10 +145,16 @@ export async function renderFigure(
   viewer: Renderer,
   settings: FigureSettings,
   name: string,
+  aspectOverride?: number,
 ): Promise<RenderedFigure> {
   const targetWidth = settings.width;
   const rect = dom.viewerHost.getBoundingClientRect();
-  const aspect = rect.width > 0 && rect.height > 0 ? rect.width / rect.height : 1;
+  const aspect =
+    aspectOverride !== undefined && aspectOverride > 0
+      ? aspectOverride
+      : rect.width > 0 && rect.height > 0
+        ? rect.width / rect.height
+        : 1;
   const targetHeight = Math.max(1, Math.round(targetWidth / aspect));
   if (targetWidth * targetHeight > MAX_RENDER_PIXELS) {
     throw new Error("This figure needs more pixels than the GPU budget allows. Lower the width.");
@@ -180,8 +186,7 @@ export async function renderFigure(
       }
     }
 
-    // A gradient cannot be keyed out of an opaque render: the content rectangle would
-    // show its own flat background. Render with alpha and composite the gradient behind.
+    // Transparent renders let gradient composites key out cleanly.
     const gradient: [[number, number, number], [number, number, number]] | null =
       settings.transparent || state.look === null || state.look.appearance.gradient === null
         ? null

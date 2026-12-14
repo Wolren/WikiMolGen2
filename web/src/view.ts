@@ -75,6 +75,20 @@ async function rebuildDepiction(): Promise<void> {
   if (state.mode === "2d") applyMode();
 }
 
+/** Build the 2D drawing for the previews when none stands. */
+export async function ensureDepictionBuilt(): Promise<boolean> {
+  if (state.depiction !== null || state.depictionSource === null || state.protein !== null) {
+    return false;
+  }
+  const source = state.depictionSource;
+  const inks = appliedLook()?.appearance.element_colors ?? [];
+  const name = state.compound?.name ?? source.name;
+  const built = await buildDepiction(name, source.bytes, inks, state.depictionSettings);
+  if (built.depiction === null || state.depictionSource !== source) return false;
+  state.depiction = built.depiction;
+  return true;
+}
+
 /**
  * Switch the stage. The first 2D open loads RDKit, so this is asynchronous.
  *

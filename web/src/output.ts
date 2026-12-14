@@ -29,8 +29,9 @@ import {
 import { readFigureSettings, renderFigure } from "./figure.js";
 import { linkCopyText, linkRows, linkRowsText, type LinkRow } from "./links.js";
 import { localIsoDate } from "./local-date.js";
-import { parseBoxPreview, renderPreview, type PreviewBox } from "./preview.js";
+import { parseBoxPreview, renderPreview, type PreviewBox, type PreviewImage } from "./preview.js";
 import type { Compound } from "./pubchem.js";
+import { ensureDepictionBuilt } from "./view.js";
 import { highlightWikitext } from "./wikitext-highlight.js";
 
 /** The upload details the Commons block uses; the author starts from storage. */
@@ -45,6 +46,8 @@ const previewOn = { drugbox: false, chembox: false };
 /** Captured 3D frame URL for the previews, and the load it came from. */
 let previewImageUrl: string | null = null;
 let previewImageKey = "";
+/** Last measured stage aspect, for captures made while 2D owns the stage. */
+let lastStageAspect = 0;
 
 /** Release the captured frame URL and forget its load key. */
 function clearPreviewImage(): void {
@@ -53,32 +56,41 @@ function clearPreviewImage(): void {
   previewImageKey = "";
 }
 
-/** Capture one small composed 3D figure for the previews, once per load. */
-async function capturePreviewImage(): Promise<void> {
-  if (state.mode === "2d" || state.viewer === null || state.compound === null) return;
+/** Capture one transparent composed 3D figure for the previews. */
+async function capturePreviewPng(): Promise<boolean> {
+  if (state.viewer === null || state.compound === null) return false;
   const viewer = state.viewer;
-  const key = `${state.compoundJson}|${state.mode}`;
-  if (key === previewImageKey) return;
+  const key = state.compoundJson;
+  if (key === previewImageKey) return false;
   previewImageKey = key;
   try {
     const settings = readFigureSettings();
     const figure = await withTimeout(
       renderFigure(
         viewer,
-        { ...settings, width: 480, quality: 1, transparent: false, labels: false, scaleBar: false },
+        { ...settings, width: 800, quality: 2, transparent: true, labels: false, scaleBar: false },
         "preview.png",
+        lastStageAspect,
       ),
       30_000,
       "The preview render did not finish.",
     );
-    if (previewImageKey !== key) return;
+    if (previewImageKey !== key) return false;
     clearPreviewImage();
     previewImageKey = key;
     previewImageUrl = URL.createObjectURL(new Blob([figure.bytes as BlobPart], { type: "image/png" }));
-    refreshOutput();
+    return true;
   } catch {
     previewImageUrl = null;
+    return false;
   }
+}
+
+/** Build missing preview art once, then refresh the panel a single time. */
+async function capturePreviewImages(): Promise<void> {
+  const results = await Promise.allSettled([ensureDepictionBuilt(), capturePreviewPng()]);
+  const changed = results.some((result) => result.status === "fulfilled" && result.value);
+  if (changed) refreshOutput();
 }
 
 /** Show each preview host only while its toggle stands and a box stands. */
@@ -90,8 +102,10 @@ function applyPreviewVisibility(): void {
 /** Attach the live drawing to one parsed box. */
 function withPreviewImage(box: PreviewBox | null): PreviewBox | null {
   if (box === null) return null;
-  if (state.mode === "2d" && state.depiction !== null) box.imageSvg = state.depiction.svg;
-  else if (previewImageUrl !== null) box.imageUrl = previewImageUrl;
+  const images: PreviewImage[] = [];
+  if (state.depiction !== null) images.push({ svg: state.depiction.svg, caption: exportName("two_d") });
+  if (previewImageUrl !== null) images.push({ url: previewImageUrl, caption: exportName("three_d") });
+  box.images = images;
   return box;
 }
 
@@ -104,7 +118,7 @@ function bindPreviewToggle(
     previewOn[key] = !previewOn[key];
     button.setAttribute("aria-expanded", String(previewOn[key]));
     applyPreviewVisibility();
-    if (previewOn[key]) void capturePreviewImage();
+    if (previewOn[key]) void capturePreviewImages();
   });
 }
 
@@ -353,6 +367,10 @@ export function refreshOutput(): void {
   const chemText = protein ? "" : chembox(state.compoundJson, fileName);
   setWikitext(dom.outputDrugbox, drugText);
   setWikitext(dom.outputChembox, chemText);
+  const stageRect = dom.viewerHost.getBoundingClientRect();
+  if (stageRect.width > 0 && stageRect.height > 0) {
+    lastStageAspect = stageRect.width / stageRect.height;
+  }
   const previewTitle = state.compound.name ?? state.compound.synonyms?.[0] ?? "";
   renderPreview(
     dom.previewDrugboxHost,
@@ -363,7 +381,7 @@ export function refreshOutput(): void {
     chemText === "" ? null : withPreviewImage(parseBoxPreview(chemText, previewTitle)),
   );
   applyPreviewVisibility();
-  if (previewOn.drugbox || previewOn.chembox) void capturePreviewImage();
+  if (previewOn.drugbox || previewOn.chembox) void capturePreviewImages();
   const today = localIsoDate();
   const license = resolveLicense(kind);
   const commons = commonsInformation(
