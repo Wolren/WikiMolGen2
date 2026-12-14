@@ -68,7 +68,7 @@ async function capturePreviewPng(): Promise<boolean> {
     const figure = await withTimeout(
       renderFigure(
         viewer,
-        { ...settings, width: 800, quality: 2, transparent: true, labels: false, scaleBar: false },
+        { ...settings, width: 1200, quality: 4, transparent: true, labels: false, scaleBar: false },
         "preview.png",
         lastStageAspect,
       ),
